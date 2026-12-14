@@ -267,12 +267,25 @@
   }
 
   function Tasks(props){
+    const [dir, setDir] = useState(TASKS[0].name), [q, setQ] = useState('');
+    // слова без окончаний: «переводы» находит «перевести»
+    const low = function(x){ return x.toLowerCase().replace(/ё/g, 'е'); };
+    const W = low(q).split(/[^a-zа-я0-9]+/).filter(function(w){ return w.length > 1; }).map(function(w){ return w.length > 5 ? w.slice(0, Math.max(4, w.length - 3)) : w.length > 4 ? w.slice(0, -1) : w; });
+    const found = W.length ? TASKS.map(function(d){ return {name:d.name, list:d.list.filter(function(x){ const t = ' ' + low(x.t + ' ' + x.skills.join(' ')).replace(/[^a-zа-я0-9]+/g, ' '); return W.every(function(w){ return t.indexOf(' ' + w) >= 0; }); })}; }).filter(function(d){ return d.list.length; })
+      : TASKS.filter(function(d){ return d.name === dir; });
+    const n = found.reduce(function(a, d){ return a + d.list.length; }, 0);
     return h('section', {className:'section', id:'zadachi'}, h('div', {className:'wrap'},
-      SectionHead('Круг задач', 'Что можно поручить Ангару', 'Бизнес, видео, музыка, дизайн, архитектура. Нажми на похожую задачу, и она попадёт в заявку. Своя формулировка тоже подойдёт.'),
-      h('div', {className:'formats tasks'}, TASKS.map(function(t){
-        return h('div', {className:'fmt', key:t.name}, h('h3', null, t.name), h('div', {className:'tlist'}, t.list.map(function(x){
-          return h(Link, {key:x, href:'/#zayavka', go:props.go, topic:'Моя задача: ' + x}, x); })));
-      })),
+      SectionHead('Круг задач', 'Что можно поручить Ангару', 'Одному человеку или целой команде. Нажми на похожую задачу, и она попадёт в заявку.'),
+      h('div', {className:'field tsearch'}, h('label', {htmlFor:'tq'}, 'Что нужно сделать'),
+        h('input', {id:'tq', type:'search', value:q, maxLength:80, placeholder:'Например, ролик, меню, отчёт', onChange:function(e){ setQ(e.target.value); }})),
+      W.length ? null : h('div', {className:'opts tdirs', role:'group', 'aria-label':'Направление'}, TASKS.map(function(d){
+        return h('button', {type:'button', className:'opt', key:d.name, 'aria-pressed':dir === d.name, onClick:function(){ setDir(d.name); }}, d.name); })),
+      h('p', {className:'dim tnote', role:'status'}, W.length ? (n ? 'Нашлось: ' + plural(n, 'задача', 'задачи', 'задач') : 'Такой задачи в списке нет, но это не значит, что её нельзя сделать.')
+        : dir === TASKS[0].name ? 'Несколько людей работают на один результат, а ты общаешься с одним ответственным.' : ''),
+      found.map(function(d){ return h('div', {className:'tgroup', key:d.name}, W.length ? h('h3', null, d.name) : null, h('div', {className:'tlist'}, d.list.map(function(x){
+        return h(Link, {key:x.t, href:'/#zayavka', go:props.go, topic:'Моя задача: ' + x.t}, x.t); }))); }),
+      W.length && !n ? h(Link, {className:'btn', href:'/#zayavka', go:props.go, topic:'Моя задача: ' + q.trim()}, 'Отправить свою задачу') : null,
+      h('p', {className:'draft', style:{marginTop:'26px'}}, 'Людей подбираем под задачу. Если подходящего пока нет, скажем сразу.'),
       h('div', {className:'step2'}, h('div', null, h('h3', null, 'Не знаешь, с чего начать?'), h('p', {className:'dim'}, 'Ответь на шесть вопросов о деле. Покажем, что стоит отдать первым, сколько это стоит и кто нужен.')),
         h(Link, {className:'btn', href:'/razbor/', go:props.go}, 'Разобрать мой бизнес'))));
   }
