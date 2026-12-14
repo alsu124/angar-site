@@ -159,7 +159,7 @@
               h('h1', {className:'title'}, 'ANGAR'),
               h('p', {className:'lede'}, 'Ангар посреди долины, где из искусственного интеллекта делают продукты и деньги. Казань.'),
               h('div', {className:'hero-cta'},
-                h(Link, {className:'btn', href:'/sait/', go:props.go, tabIndex:act === 0 ? 0 : -1}, 'Собрать сайт бесплатно'),
+                h(Link, {className:'btn', href:'/#zadachi', go:props.go, tabIndex:act === 0 ? 0 : -1}, 'Выбрать задачу'),
                 h(Link, {className:'btn ghost', href:'/razbor/', go:props.go, tabIndex:act === 0 ? 0 : -1}, 'Разобрать мой бизнес')),
               h('div', {className:'hero-meta'},
                 h('div', null, h('b', null, '12'), ' кабинетов под одной крышей'),
@@ -235,7 +235,7 @@
 
   function Nav(props){
     const [open, setOpen] = useState(false);
-    const items = [['/#try','С чего начать'],['/lyudi/','Люди'],['/keysy/','Кейсы'],['/#rooms','Кабинеты'],['/#prof','Кому это нужно'],['/#formats','Как войти'],['/#efir','Эфиры']];
+    const items = [['/#zadachi','Задачи'],['/#try','С чего начать'],['/lyudi/','Люди'],['/keysy/','Кейсы'],['/#rooms','Кабинеты'],['/#prof','Кому это нужно'],['/#formats','Как войти'],['/#efir','Эфиры']];
     function shut(){ setOpen(false); }
     const go = props.go;
     return h('nav', {className:'nav'},
@@ -266,15 +266,22 @@
     }));
   }
 
+  function Tasks(props){
+    return h('section', {className:'section', id:'zadachi'}, h('div', {className:'wrap'},
+      SectionHead('Круг задач', 'Что можно поручить Ангару', 'Бизнес, видео, музыка, дизайн, архитектура. Нажми на похожую задачу, и она попадёт в заявку. Своя формулировка тоже подойдёт.'),
+      h('div', {className:'formats tasks'}, TASKS.map(function(t){
+        return h('div', {className:'fmt', key:t.name}, h('h3', null, t.name), h('div', {className:'tlist'}, t.list.map(function(x){
+          return h(Link, {key:x, href:'/#zayavka', go:props.go, topic:'Моя задача: ' + x}, x); })));
+      })),
+      h('div', {className:'step2'}, h('div', null, h('h3', null, 'Не знаешь, с чего начать?'), h('p', {className:'dim'}, 'Ответь на шесть вопросов о деле. Покажем, что стоит отдать первым, сколько это стоит и кто нужен.')),
+        h(Link, {className:'btn', href:'/razbor/', go:props.go}, 'Разобрать мой бизнес'))));
+  }
+
   function Try(props){
     return h('section', {className:'section', id:'try'},
       h('div', {className:'wrap'},
         SectionHead('Бесплатные уроки', 'Реши одну задачу прямо сейчас',
-          'Без регистрации, заявки и знаний про ИИ. Начни с сайта: увидишь результат через две минуты.'),
-        h('div', {className:'step2 hook'},
-          h('div', null, h('p', {className:'label'}, '2 минуты · бесплатно'), h('h3', null, 'Увидь свой сайт прямо сейчас'),
-            h('p', {className:'dim'}, 'Впиши название, услуги и контакт. Страница соберётся у тебя на глазах, готовый файл заберёшь себе.')),
-          h(Link, {className:'btn', href:'/sait/', go:props.go}, 'Собрать мой сайт')),
+          'Без регистрации, заявки и знаний про ИИ. Выбери то, что болит сейчас.'),
         h('div', {className:'step2 hook'},
           h('div', null, h('p', {className:'label'}, '1 минута · бесплатно'), h('h3', null, 'Сколько денег съедает рутина'),
             h('p', {className:'dim'}, 'Выбери дело и укажи часы. Увидишь сумму в месяц и честный ответ, стоит ли отдавать это машине.')),
@@ -341,7 +348,7 @@
           QUICK.map(function(q){
             return h('div', {className:'fmt', key:q.name},
               h('h3', null, q.name), h('p', {className:'dim'}, q.text), h('p', {className:'dim'}, q.need),
-              h('div', {className:'ways'}, h(Link, {className:'way free', href:q.free[0], go:props.go}, h('span', null, h('b', null, 'Попробовать самому'), h('small', null, q.free[1])), h('em', null, 'Бесплатно')), waysOf(q).map(function(w){
+              h('div', {className:'ways'}, q.free && h(Link, {className:'way free', href:q.free[0], go:props.go}, h('span', null, h('b', null, 'Попробовать самому'), h('small', null, q.free[1])), h('em', null, 'Бесплатно')), waysOf(q).map(function(w){
                 return h(Link, {className:'way', key:w.name, href:'/#zayavka', go:props.go, topic:w.topic},
                   h('span', null, h('b', null, w.name), h('small', null, w.sub)), h('em', null, rub(w.price)));
               })));
@@ -923,7 +930,7 @@
     else if (view && view.type === 'razbor') body = h(Razbor, {go:go});
     else if (view) body = h(ProfPage, {item:view, go:go});
     else body = h(Fragment, null,
-      h(Stage, {go:go}), h(Try, {go:go}), h(Levels, {go:go}), h(Start, {go:go}), h(Work, {go:go}), h(People, {go:go}), h(Rooms, {go:go}), h(Band),
+      h(Stage, {go:go}), h(Tasks, {go:go}), h(Try, {go:go}), h(Levels, {go:go}), h(Start, {go:go}), h(Work, {go:go}), h(People, {go:go}), h(Rooms, {go:go}), h(Band),
       h(Professions, {go:go}), h(Formats), h(Efir),
       h(Band, {src:'/angar-site/img/front.jpg', label:'Приезжай', title:'Дверь открыта каждый будний день'}),
       h(Lead, {topic:topic, key:topic}));

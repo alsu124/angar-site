@@ -328,3 +328,5 @@ blockquote{margin:24px 0 16px;font-family:var(--display);font-size:23px;line-hei
 .plain{margin:0;padding-left:18px;display:grid;gap:8px;color:var(--sand-dim);font-weight:300} .buy{gap:16px!important}
 @media(max-width:900px){.sum{position:static}}
 .modes{display:flex;flex-direction:column;gap:10px} .modes .btn{text-align:center}
+.tasks{grid-template-columns:repeat(3,minmax(0,1fr))} .tlist{display:flex;flex-direction:column} .tlist a{color:var(--sand);text-decoration:none;font-size:16px;line-height:1.4;padding:13px 0;border-top:1px solid var(--line)} .tlist a:hover,.tlist a:focus-visible{color:var(--amber)}
+@media(max-width:1000px){.tasks{grid-template-columns:repeat(2,minmax(0,1fr))}} @media(max-width:620px){.tasks{grid-template-columns:1fr}}
