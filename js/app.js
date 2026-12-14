@@ -235,7 +235,7 @@
 
   function Nav(props){
     const [open, setOpen] = useState(false);
-    const items = [['/#zadachi','Задачи'],['/#try','С чего начать'],['/lyudi/','Люди'],['/keysy/','Кейсы'],['/#rooms','Кабинеты'],['/#prof','Кому это нужно'],['/#formats','Как войти'],['/#efir','Эфиры']];
+    const items = [['/#zadachi','Задачи'],['/komanda/','Команда'],['/#try','С чего начать'],['/lyudi/','Люди'],['/keysy/','Кейсы'],['/#rooms','Кабинеты'],['/#prof','Кому это нужно'],['/#formats','Как войти'],['/#efir','Эфиры']];
     function shut(){ setOpen(false); }
     const go = props.go;
     return h('nav', {className:'nav'},
@@ -286,6 +286,11 @@
         return h(Link, {key:x.t, href:'/#zayavka', go:props.go, topic:'Моя задача: ' + x.t}, x.t); }))); }),
       W.length && !n ? h(Link, {className:'btn', href:'/#zayavka', go:props.go, topic:'Моя задача: ' + q.trim()}, 'Отправить свою задачу') : null,
       h('p', {className:'draft', style:{marginTop:'26px'}}, 'Людей подбираем под задачу. Если подходящего пока нет, скажем сразу.'),
+      h('div', {className:'formats doors'},
+        h('div', {className:'fmt hot'}, h('h3', null, 'Собрать команду'), h('p', {className:'dim'}, 'Есть проект, для которого мало одного человека. Выбери, кто нужен, а ответственный будет один.'),
+          h(Link, {className:'btn', href:'/komanda/', go:props.go}, 'Кто мне нужен')),
+        h('div', {className:'fmt'}, h('h3', null, 'Попасть в команду'), h('p', {className:'dim'}, 'Умеешь снимать, рисовать, писать или собирать ботов? Отметь навыки и посмотри, в каких проектах ты пригодишься.'),
+          h(Link, {className:'btn ghost', href:'/komanda/#specialist', go:props.go}, 'Где я пригожусь'))),
       h('div', {className:'step2'}, h('div', null, h('h3', null, 'Не знаешь, с чего начать?'), h('p', {className:'dim'}, 'Ответь на шесть вопросов о деле. Покажем, что стоит отдать первым, сколько это стоит и кто нужен.')),
         h(Link, {className:'btn', href:'/razbor/', go:props.go}, 'Разобрать мой бизнес'))));
   }
@@ -611,6 +616,49 @@
       }));
   }
 
+  /* Команда: собрать под проект или войти специалистом */
+  function TeamPage(props){
+    const [join, setJoin] = useState(location.hash === '#specialist'), projects = TASKS[0].list;
+    const [task, setTask] = useState(projects[0].t), [own, setOwn] = useState(''), [need, setNeed] = useState(projects[0].skills), [can, setCan] = useState([]);
+    const all = useList('/angar-site/api/residents') || [], flip = function(list, s){ return list.indexOf(s) >= 0 ? list.filter(function(x){ return x !== s; }) : list.concat(s); };
+    const role = function(s){ return ROLES[s] || s; };
+    const skills = function(val, set){ return h('div', {className:'sgroups'}, DIRECTIONS.map(function(d){
+      return h('div', {key:d.name, role:'group', 'aria-label':d.name}, h('p', {className:'dim'}, d.name), h('div', {className:'opts'}, d.skills.map(function(s){
+        return h('button', {type:'button', className:'opt', key:s, 'aria-pressed':val.indexOf(s) >= 0, onClick:function(){ set(flip(val, s)); }}, s); }))); })); };
+    const order = ALL_SKILLS.filter(function(s){ return need.indexOf(s) >= 0; }), mine = ALL_SKILLS.filter(function(s){ return can.indexOf(s) >= 0; });
+    const team = pickTeam(order, all).team, who = function(s){ const m = team.find(function(x){ return x.takes.indexOf(s) >= 0; }); return m ? m.who.name : ''; };
+    const name = task || own.trim(), fits = [];
+    TASKS.forEach(function(d){ d.list.forEach(function(x){ if (x.skills.length > 1 && x.skills.some(function(s){ return mine.indexOf(s) >= 0; })) fits.push(x); }); });
+    fits.sort(function(a, b){ const n = function(x){ return x.skills.filter(function(s){ return mine.indexOf(s) >= 0; }).length; }; return (b.skills.length > 2) - (a.skills.length > 2) || n(b) - n(a); });
+    const door = function(v, t){ return h('button', {type:'button', className:'opt', 'aria-pressed':join === v, onClick:function(){ setJoin(v); }}, t); };
+    return h('div', {className:'page'}, h('div', {className:'wrap'},
+      h('h1', null, join ? 'Попади в команду' : 'Собери команду'),
+      h('p', {className:'sub'}, join ? 'Отметь, что умеешь, и увидишь, где ты пригодишься и кто будет рядом.' : 'Выбери проект и людей. Разговариваешь с одним ответственным, он ведёт остальных.'),
+      h('div', {className:'opts', role:'group', 'aria-label':'Что хочешь сделать', style:{marginBottom:'34px'}}, door(false, 'Собрать команду'), door(true, 'Попасть в команду')),
+      h('div', {className:'maker'}, join ? h(Fragment, null,
+        h('div', {className:'mform'}, h('p', {className:'label'}, 'Что ты умеешь'), skills(can, setCan)),
+        h('div', {className:'fmt hot sum'}, !mine.length ? h('p', {className:'dim', role:'status'}, 'Отметь хотя бы один навык, и здесь появятся проекты.') : h(Fragment, null,
+          h('p', {className:'label', role:'status'}, fits.length ? 'Ты пригодишься здесь' : 'Можно брать задачи в одиночку'),
+          fits.slice(0, 5).map(function(x){ const me = x.skills.filter(function(s){ return mine.indexOf(s) >= 0; }), rest = x.skills.filter(function(s){ return mine.indexOf(s) < 0; });
+            return h('div', {className:'fit1', key:x.t}, h('b', null, x.t), h('span', null, 'Твоя часть: ' + me.join(', ')), rest.length ? h('span', {className:'dim'}, 'Рядом: ' + rest.map(role).join(', ').toLowerCase().replace('crm', 'CRM').replace('3d', '3D').replace('ии-', 'ИИ-')) : null); }),
+          h('p', {className:'dim'}, 'Это примеры проектов, а не открытые заказы. Настоящие предложим, когда куратор посмотрит твои работы.'),
+          h(Link, {className:'btn', href:'/#zayavka', go:props.go, topic:'Хочу в команду как специалист\nУмею: ' + mine.join(', ') + '\nМои работы (ссылки): '}, 'Хочу в команду'),
+          h(Link, {className:'more2', href:'/#format', go:props.go}, 'Пока не умею, но хочу научиться')))) : h(Fragment, null,
+        h('div', {className:'mform'}, h('p', {className:'label'}, 'Что делаем'),
+          h('div', {className:'opts'}, projects.map(function(x){ return h('button', {type:'button', className:'opt', key:x.t, 'aria-pressed':task === x.t, onClick:function(){ setTask(x.t); setNeed(x.skills); }}, x.t.split(':')[0]); }),
+            h('button', {type:'button', className:'opt', 'aria-pressed':!task, onClick:function(){ setTask(''); setNeed(guessSkills(own)); }}, 'Свой проект')),
+          task ? null : h('div', {className:'field'}, h('label', {htmlFor:'t-own'}, 'Опиши своими словами'), h('textarea', {id:'t-own', rows:3, maxLength:400, value:own, placeholder:'Например, ролик с музыкой и страница для нового товара',
+            onChange:function(e){ const v = e.target.value, was = guessSkills(own); setOwn(v); setNeed(guessSkills(v).concat(need.filter(function(s){ return was.indexOf(s) < 0; })).filter(function(s, i, L){ return L.indexOf(s) === i; })); }})),
+          h('details', {open:!task}, h('summary', null, 'Добавить или убрать людей'), skills(need, setNeed))),
+        h('div', {className:'fmt hot sum'}, h('p', {className:'label', role:'status'}, order.length ? 'Твоя команда: ' + plural(order.length, 'роль', 'роли', 'ролей') : 'Твоя команда'),
+          order.length ? h('ul', {className:'roster'}, order.map(function(s){ return h('li', {key:s}, h('b', null, role(s)), h('span', {className:'dim'}, who(s) || 'подберём')); })) : h('p', {className:'dim'}, 'Опиши проект или выбери навыки, и здесь появятся люди.'),
+          h('p', {className:'dim'}, 'Один человек может закрыть несколько ролей. Состав и цену назовём после разговора.'),
+          order.length ? h(Link, {className:'btn', href:'/#zayavka', go:props.go, topic:'Моя задача: ' + (name || 'собрать команду') + '\nНужна команда: ' + order.join(', ')}, 'Собрать такую команду') : null))),
+      h('h2', {className:'next'}, 'Как работает команда'),
+      h('div', {className:'formats'}, [['Один ответственный','Договаривается с клиентом, следит за сроками и собирает части в одно целое.'],['Понятная часть у каждого','До начала записываем, кто что делает, к какому дню и сколько получает.'],['Куратор проверяет','Смотрит работу до того, как её увидит клиент.']].map(function(x){
+        return h('div', {className:'fmt', key:x[0]}, h('h3', null, x[0]), h('p', {className:'dim'}, x[1])); }))));
+  }
+
   /* Калькулятор рутины: только числа человека, ничего не отправляет */
   const ROUTINES = SOLUTIONS.filter(function(s){ return ['Нужно принимать оплату онлайн','Мало новых клиентов','Клиенты не возвращаются','Заявки теряются'].indexOf(s.pain) < 0; });
   const PARTS = [[.25,'Четверть'],[.5,'Половину'],[.75,'Почти всё']];
@@ -763,7 +811,7 @@
     const [st, setSt] = useState('idle');            // idle | busy | ok | off | err
     const [task, setTask] = useState(props.topic || '');
     const people = useList('/angar-site/api/residents') || [];
-    const fit = /^(Научиться|Хочу стать)/.test(task) ? [] : pickTeam(guessSkills(task), people, wantedName(task)).team;
+    const fit = /^(Научиться|Хочу стать|Хочу в команду)/.test(task) ? [] : pickTeam(guessSkills(task), people, wantedName(task)).team;
     function submit(e){
       e.preventDefault();
       if (st === 'busy') return;
@@ -796,7 +844,7 @@
             h('div', {className:'field'}, h('label', {htmlFor:'tel'}, 'Телефон или телеграм'),
               h('input', {id:'tel', name:'contact', required:true, minLength:4, maxLength:80, placeholder:'+7 … или @имя'})),
             h('div', {className:'field'}, h('label', {htmlFor:'who'}, 'Что интересно'),
-              h('select', {id:'who', name:'who', defaultValue:/^(Научиться|Хочу стать)/.test(task) ? 'Хочу учиться и работать в ИИ' : undefined},
+              h('select', {id:'who', name:'who', defaultValue:/^(Научиться|Хочу стать|Хочу в команду)/.test(task) ? 'Хочу учиться и работать в ИИ' : undefined},
                 h('option', null, 'Свой бизнес — хочу внедрить ИИ'),
                 h('option', null, 'Хочу учиться и работать в ИИ'),
                 h('option', null, 'Ищу рабочее место и комьюнити'),
@@ -938,6 +986,7 @@
     else if (view && view.type === 'try') body = h(TryPage, {key:view.path, item:TRY[view.i], go:go});
     else if (view && view.type === 'people') body = h(PeoplePage, {go:go});
     else if (view && view.type === 'cases') body = h(CasesPage, {go:go});
+    else if (view && view.type === 'team') body = h(TeamPage, {go:go});
     else if (view && view.type === 'rutina') body = h(RoutinePage, {go:go});
     else if (view && view.type === 'site') body = h(SitePage, {go:go});
     else if (view && view.type === 'razbor') body = h(Razbor, {go:go});

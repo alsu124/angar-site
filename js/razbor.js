@@ -176,6 +176,13 @@ const TASKS = [
     'Час с человеком, который уже это делал | обучение', 'Проверить текст, который написал ИИ | тексты', 'Доделать проект, который начал сам | приложения, сайты', 'Посмотреть сайт и сказать, что мешает | сайты, маркетинг',
     'Найти ошибки в таблице | таблицы', 'Подобрать нейросеть под задачу | обучение, исследования']}
 ].map(function(d){ return {name:d.name, list:d.list.map(function(x){ const p = x.split(' | '); return {t:p[0], skills:p[1].split(', ')}; })}; });
+/* как называть человека с таким навыком в команде */
+const ROLES = {'видео':'Видеограф','монтаж':'Монтажёр','анимация':'Аниматор','фото':'Фотограф','музыка':'Музыкант','озвучка':'Голос','звук':'Звукорежиссёр',
+  'иллюстрации':'Иллюстратор','логотипы':'Дизайнер логотипов','дизайн':'Дизайнер','архитектура':'Архитектор','интерьеры':'Дизайнер интерьера','3D':'3D-художник',
+  'тексты':'Автор текстов','сценарии':'Сценарист','переводы':'Переводчик','маркетинг':'Маркетолог','маркетплейсы':'Менеджер маркетплейсов',
+  'сайты':'Создатель сайтов','телеграм-боты':'Создатель ботов','ИИ-агенты':'Создатель ИИ-агентов','интеграции':'Специалист по связям программ','CRM':'Настройщик CRM','таблицы':'Специалист по таблицам',
+  'документы':'Специалист по документам','календари':'Настройщик календарей','скрипты':'Автор скриптов','платежи':'Специалист по оплате','приложения':'Разработчик приложений','игры':'Создатель игр',
+  'аналитика':'Аналитик','исследования':'Исследователь','обучение':'Наставник','презентации':'Создатель презентаций','найм':'Помощник по найму','мероприятия':'Организатор'};
 const TASK_TOTAL = TASKS.reduce(function(n, d){ return n + d.list.length; }, 0);
 const ALL_SKILLS = DIRECTIONS.reduce(function(all, d){ return all.concat(d.skills); }, []);
 /* что нужно, по словам клиента */
@@ -193,6 +200,9 @@ function guessSkills(text){
   if (text.indexOf(SITE_AGENT.name) >= 0) out = out.concat(SITE_AGENT.skills);
   // задача из списка: навыки уже известны; остальной текст разбираем как обычно
   TASKS.forEach(function(d){ d.list.forEach(function(x){ if (text.indexOf('Моя задача: ' + x.t) >= 0){ out = out.concat(x.skills); text = text.replace(x.t, ''); } }); });
+  // страница «Команда» присылает навыки готовым списком
+  const listed = /(?:Нужна команда|Умею): ([^\n]+)/.exec(text);
+  if (listed){ const own = listed[1].split(', '); out = own.filter(function(s){ return ALL_SKILLS.indexOf(s) >= 0; }); text = /Умею: /.test(listed[0]) ? '' : text.replace(listed[0], ''); }
   QUICK.forEach(function(q){ if (text.indexOf(q.name) >= 0) out = out.concat(q.skills); });
   SOLUTIONS.forEach(function(s){ if (text.indexOf(s.pain) >= 0) out = out.concat(s.easy.skills); });
   Object.keys(TRY_SKILLS).forEach(function(k){ if (text.indexOf(k) >= 0) out = out.concat(TRY_SKILLS[k]); });
@@ -257,4 +267,4 @@ function rub(p){
   const f = function(n){ return String(n).replace(/\B(?=(\d{3})+$)/g, ' '); };
   return f(p[0]) + (p[1] ? '–' + f(p[1]) : '') + ' ₽';
 }
-if (typeof module !== 'undefined') module.exports = {QUICK, QUESTIONS, SOLUTIONS, matchExecutors, pickTeam, wantedName, estimate, routine, TASKS, TASK_TOTAL, MODES, modeOf, SITE_AGENT, rub, guessSkills, ALL_SKILLS, DIRECTIONS};
+if (typeof module !== 'undefined') module.exports = {QUICK, QUESTIONS, SOLUTIONS, matchExecutors, pickTeam, wantedName, estimate, routine, TASKS, ROLES, TASK_TOTAL, MODES, modeOf, SITE_AGENT, rub, guessSkills, ALL_SKILLS, DIRECTIONS};
