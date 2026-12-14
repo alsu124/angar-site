@@ -1,0 +1,954 @@
+/* ==================== React ==================== */
+(function(){
+  const root = document.getElementById('root');
+  function fail(msg){
+    root.innerHTML = '<div style="padding:120px 26px;max-width:640px;margin:0 auto">' +
+      '<h2 style="font-family:var(--display);font-size:34px;font-weight:300;margin-bottom:14px">Страница не загрузилась</h2>' +
+      '<p style="color:var(--sand-dim)">' + msg + '</p></div>';
+  }
+  window.addEventListener('error', function(e){
+    if (!root.firstChild) fail('Ошибка: ' + (e.message || 'неизвестно'));
+  });
+  if (!window.React || !window.ReactDOM){ fail('Не загрузилась библиотека React.'); return; }
+
+  const {useState, useEffect, useLayoutEffect, useMemo, useRef, createElement: h, Fragment} = React;
+
+  /* ---- кино-скролл: 4 кадра, плавный движок на rAF ---- */
+  // четыре согласованных кадра, один вечер: фасад → коридор → студия → кабинет
+  // первый блок — видео, дальше кадры
+  // ролик как последовательность кадров — одинаково работает на компьютере и телефоне
+  const SEQ = [];
+  const MUSIC = '/angar-site/img/music.mp3';
+  const IS_MOBILE = (window.innerWidth < 900 || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
+  const HERO_SRC = IS_MOBILE ? '/angar-site/img/hero_mobile.mp4' : '/angar-site/img/hero_desktop.mp4';
+  const IMG = ['/angar-site/img/top.jpg','/angar-site/img/corridor.jpg','/angar-site/img/lounge.jpg','/angar-site/img/studio.jpg','/angar-site/img/lab.jpg'];
+  const VID_RANGE = [0.00, IS_MOBILE ? 1.06 : 0.40];
+  const RANGE = [[0.38,0.56],[0.53,0.70],[0.67,0.82],[0.79,0.93],[0.90,1.02]];
+  const PANELS = [[0,0.08],[0.12,0.20],[0.26,0.34],[0.42,0.50],[0.58,0.65],[0.72,0.79],[0.86,0.93],[0.96,1.01]];
+
+  /* ссылка внутри сайта: обычный адрес, но без перезагрузки */
+  const BASE = '/angar-site';   // подставляет build.mjs, если сайт лежит не в корне адреса
+  const here = function(){ return location.pathname.indexOf(BASE) === 0 ? location.pathname.slice(BASE.length) || '/' : location.pathname; };
+  function Link(props){
+    const p = Object.assign({}, props, {onClick:function(e){
+      if (props.onClick) props.onClick(e);
+      if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      e.preventDefault(); props.go(props.href, props.topic);
+    }});
+    delete p.go; delete p.topic; p.href = BASE + props.href;
+    return h('a', p);
+  }
+  function findPage(path){
+    const clean = path.replace(/index\.html$/, '').replace(/\/?$/, '/');
+    return PAGES.find(function(p){ return p.path === clean; }) || null;
+  }
+  const roomPath = function(i){ return PAGES[i].path; };
+
+  function smooth(x){ x = Math.min(1, Math.max(0, x)); return x*x*(3-2*x); }
+
+  function Stage(props){
+    const [act, setAct] = useState(0);
+    const layerRefs = [useRef(null), useRef(null), useRef(null), useRef(null), useRef(null)];
+    const canvasRef = useRef(null);
+    const imgsRef = useRef([]);
+    const hintRef = useRef(null);
+
+    useEffect(function(){
+      const stage = document.getElementById('stage');
+      let hintSeen = false;
+      let target = 0, cur = 0, raf = 0, lastAct = -1, lastFrame = -1;
+
+      // предзагрузка кадров
+      const cv = canvasRef.current;
+      if (cv){
+        if (cv.tagName === 'CANVAS'){ cv.width = 1600; cv.height = 900; }
+        imgsRef.current = SEQ.map(function(src, i){
+          const im = new Image();
+          im.onload = function(){
+            if (i === 0){
+              const ctx = cv.getContext('2d');
+              const s = Math.max(cv.width / im.width, cv.height / im.height);
+              ctx.drawImage(im, (cv.width - im.width*s)/2, (cv.height - im.height*s)/2, im.width*s, im.height*s);
+            }
+          };
+          im.src = src;
+          return im;
+        });
+      }
+
+      const vEl = canvasRef.current;
+      if (vEl){
+        vEl.muted = true;                              // видео всегда без звука, звук — только у музыки
+        const pr = vEl.play(); if (pr && pr.catch) pr.catch(function(){});
+      }
+
+      function read(){
+        const rect = stage.getBoundingClientRect();
+        const total = stage.offsetHeight - window.innerHeight;
+        target = Math.min(1, Math.max(0, -rect.top / total));
+      }
+      function tick(){
+        cur += (target - cur) * 0.09;                 // инерция — движение тянется за скроллом
+        const p = cur;
+
+        // кадр ролика по прогрессу скролла
+        const cv = canvasRef.current;
+        if (cv && imgsRef.current.length){
+          const vp = Math.min(1, Math.max(0, p / VID_RANGE[1]));
+          const idx = Math.min(imgsRef.current.length - 1, Math.round(vp * (imgsRef.current.length - 1)));
+          if (idx !== lastFrame){
+            lastFrame = idx;
+            const img = imgsRef.current[idx];
+            if (img && img.complete){
+              const ctx = cv.getContext('2d');
+              const cw = cv.width, ch = cv.height;
+              const s = Math.max(cw / img.width, ch / img.height);
+              const w = img.width * s, hh = img.height * s;
+              ctx.drawImage(img, (cw - w) / 2, (ch - hh) / 2, w, hh);
+            }
+          }
+          const vo = p < VID_RANGE[1] - 0.03 ? 1
+                   : Math.max(0, 1 - (p - (VID_RANGE[1] - 0.03)) / 0.03);
+          cv.style.opacity = vo.toFixed(3);
+        }
+        for (let i = 0; i < RANGE.length; i++){
+          const el = layerRefs[i].current; if (!el) continue;
+          const from = RANGE[i][0], to = RANGE[i][1];
+          const FADE = 0.10;                          // длинный мягкий кроссфейд
+          let op;
+          if (p < from - FADE) op = 0;
+          else if (p < from) op = smooth((p - (from - FADE)) / FADE);
+          else if (p < to - FADE) op = 1;
+          else op = 1 - smooth((p - (to - FADE)) / FADE);
+          const local = Math.min(1, Math.max(0, (p - from) / (to - from)));
+          el.style.opacity = op.toFixed(3);
+          el.style.transform = 'scale(' + (1.02 + local * 0.24).toFixed(4) + ')';
+        }
+        if (hintRef.current){ if (p > 0.02) hintSeen = true; hintRef.current.style.opacity = hintSeen ? 0 : 1; }
+
+
+        let a = -1;
+        for (let i = 0; i < PANELS.length; i++)
+          if (p >= PANELS[i][0] && p < PANELS[i][1]) a = i;
+        if (a !== lastAct){ lastAct = a; setAct(a); }
+
+        raf = requestAnimationFrame(tick);
+      }
+      window.addEventListener('scroll', read, {passive:true});
+      window.addEventListener('resize', read);
+      read(); cur = target; tick();
+      return function(){
+        cancelAnimationFrame(raf);
+        window.removeEventListener('scroll', read);
+        window.removeEventListener('resize', read);
+      };
+    }, []);
+
+    return h('section', {className:'stage', id:'stage'},
+      h('div', {className:'sticky', 'data-mode': props.mode},
+        h('video', {ref:canvasRef, className:'shot vid', src:HERO_SRC, poster:'/angar-site/img/hero_poster.jpg', autoPlay:true, muted:true, loop:true, 'aria-hidden':true, playsInline:true, preload:'auto', style:{opacity:1, zIndex:0, objectFit:'cover', width:'100%', height:'100%'}}),
+        RANGE.map(function(r, i){
+          return h('div', {key:i, ref:layerRefs[i], className:'shot', style:{
+            backgroundImage:'url(' + IMG[i] + ')', opacity:0, zIndex: i + 1}});
+        }),
+        h('div', {className:'shade'}),
+        h('div', {className:'grain'}),
+        h('div', {className:'panels'},
+          h('div', {className:'panel p-hero' + (act === 0 ? ' on' : '')},
+            h('div', {className:'inner'},
+              h('h1', {className:'title'}, 'ANGAR'),
+              h('p', {className:'lede'}, 'Ангар посреди долины, где из искусственного интеллекта делают продукты и деньги. Казань.'),
+              h('div', {className:'hero-cta'},
+                h(Link, {className:'btn', href:'/sait/', go:props.go, tabIndex:act === 0 ? 0 : -1}, 'Собрать сайт бесплатно'),
+                h(Link, {className:'btn ghost', href:'/razbor/', go:props.go, tabIndex:act === 0 ? 0 : -1}, 'Разобрать мой бизнес')),
+              h('div', {className:'hero-meta'},
+                h('div', null, h('b', null, '12'), ' кабинетов под одной крышей'),
+                h('div', null, h('b', null, '60'), ' профессий, которым мы делаем ИИ'),
+                h('div', null, h('b', null, '3'), ' прямых эфира в неделю')
+              )
+            )
+          ),
+          h('div', {className:'panel p-mid' + (act === 1 ? ' on' : '')},
+            h('div', {className:'inner'},
+              h('p', {className:'label'}, 'Место'),
+              h('h2', {className:'mid-h'}, 'Это не онлайн-школа из ниоткуда'),
+              h('p', {className:'mid-p'}, 'Настоящее здание, куда можно приехать и посмотреть глазами.')
+            )
+          ),
+          h('div', {className:'panel p-mid' + (act === 2 ? ' on' : '')},
+            h('div', {className:'inner'},
+              h('p', {className:'label'}, 'Крыша снята'),
+              h('h2', {className:'mid-h'}, 'Двенадцать кабинетов под одной крышей'),
+              h('p', {className:'mid-p'}, 'Лаборатория, студия, класс, веб, медиа, школа. В каждом горит свет и кто-то работает.')
+            )
+          ),
+          h('div', {className:'panel p-mid' + (act === 3 ? ' on' : '')},
+            h('div', {className:'inner'},
+              h('p', {className:'label'}, 'Внутри'),
+              h('h2', {className:'mid-h'}, 'Через стекло видно, кто чем занят'),
+              h('p', {className:'mid-p'}, 'Заглядывай в любой кабинет. Через стену от тебя сидит тот, кого ты искал месяц.')
+            )
+          ),
+          h('div', {className:'panel p-mid' + (act === 4 ? ' on' : '')},
+            h('div', {className:'inner'},
+              h('p', {className:'label'}, 'Вечер'),
+              h('h2', {className:'mid-h'}, 'Работа заканчивается, разговоры — нет'),
+              h('p', {className:'mid-p'}, 'Бар в конце зала. Здесь чаще всего и собираются команды.')
+            )
+          ),
+          h('div', {className:'panel p-mid' + (act === 5 ? ' on' : '')},
+            h('div', {className:'inner'},
+              h('p', {className:'label'}, 'Студия'),
+              h('h2', {className:'mid-h'}, 'Три эфира в неделю, прямо отсюда'),
+              h('p', {className:'mid-p'}, 'Камеры стоят в зале. Не нужно верить на слово — включаешь и смотришь.')
+            )
+          ),
+          h('div', {className:'panel p-mid' + (act === 6 ? ' on' : '')},
+            h('div', {className:'inner'},
+              h('p', {className:'label'}, 'Кабинет'),
+              h('h2', {className:'mid-h'}, 'Один длинный стол и те, кто за ним'),
+              h('p', {className:'mid-p'}, 'Здесь собирают решения под конкретный бизнес.')
+            )
+          ),
+          h('div', {className:'panel p-cta' + (act === 7 ? ' on' : '')},
+            h('div', {className:'inner'},
+              h('p', {className:'label'}, 'Дверь открыта'),
+              h('h2', {className:'mid-h', style:{marginBottom:'22px'}}, 'Заходи внутрь'),
+              h(Link, {className:'btn', href:'/#zayavka', go:props.go}, 'Оставить заявку')
+            )
+          )
+        ),
+      )
+    );
+  }
+
+  function Band(props){
+    return h('div', {className:'band', style:{backgroundImage:'url(' + (props.src || IMG[2]) + ')'}},
+      h('div', {className:'veil'}),
+      h('div', {className:'cap'},
+        h('p', {className:'label', style:{marginBottom:'10px'}}, props.label || 'Вечер в ангаре'),
+        h('h2', {style:{fontSize:'clamp(24px,3vw,40px)', fontWeight:300, maxWidth:'20ch'}},
+          props.title || 'Работа заканчивается, разговоры — нет')
+      )
+    );
+  }
+
+  function Nav(props){
+    const [open, setOpen] = useState(false);
+    const items = [['/#try','С чего начать'],['/lyudi/','Люди'],['/keysy/','Кейсы'],['/#rooms','Кабинеты'],['/#prof','Кому это нужно'],['/#formats','Как войти'],['/#efir','Эфиры']];
+    function shut(){ setOpen(false); }
+    const go = props.go;
+    return h('nav', {className:'nav'},
+      h(Link, {className:'brand', href:'/', go:go, onClick:shut}, 'ANGAR'),
+      h('div', {className:'nav-links'},
+        items.map(function(it){ return h(Link, {key:it[0], href:it[0], go:go, onClick:shut}, it[1]); }),
+        h(Link, {className:'btn', href:'/#zayavka', go:go, onClick:shut}, 'Оставить заявку')
+      ),
+      h('button', {className:'burger' + (open ? ' x' : ''), 'aria-label':'Меню', 'aria-expanded':open,
+        onClick:function(){ setOpen(!open); }}, h('i'), h('i'), h('i')),
+      h('div', {className:'menu' + (open ? ' on' : '')},
+        items.map(function(it){ return h(Link, {key:it[0], href:it[0], go:go, onClick:shut}, it[1]); }),
+        h(Link, {className:'mbtn', href:'/#zayavka', go:go, onClick:shut}, 'Оставить заявку')
+      )
+    );
+  }
+
+  function SectionHead(label, title, text){
+    return h('div', {className:'head'},
+      h('p', {className:'label'}, label), h('h2', null, title), h('p', null, text));
+  }
+
+  function lessonInfo(){ return LESSON.time + ' · ' + (LESSON.price || 'цена уточняется'); }
+  function LessonButtons(props){
+    return h('div', {className:'pair'}, LESSON.formats.map(function(f){
+      return h(Link, {className:'btn ghost', key:f, href:'/#zayavka', go:props.go,
+        topic:'Научиться: ' + props.about + '. Занятие ' + LESSON.time + ', ' + f.charAt(0).toLowerCase() + f.slice(1)}, f);
+    }));
+  }
+
+  function Try(props){
+    return h('section', {className:'section', id:'try'},
+      h('div', {className:'wrap'},
+        SectionHead('Бесплатные уроки', 'Реши одну задачу прямо сейчас',
+          'Без регистрации, заявки и знаний про ИИ. Начни с сайта: увидишь результат через две минуты.'),
+        h('div', {className:'step2 hook'},
+          h('div', null, h('p', {className:'label'}, '2 минуты · бесплатно'), h('h3', null, 'Увидь свой сайт прямо сейчас'),
+            h('p', {className:'dim'}, 'Впиши название, услуги и контакт. Страница соберётся у тебя на глазах, готовый файл заберёшь себе.')),
+          h(Link, {className:'btn', href:'/sait/', go:props.go}, 'Собрать мой сайт')),
+        h('div', {className:'step2 hook'},
+          h('div', null, h('p', {className:'label'}, '1 минута · бесплатно'), h('h3', null, 'Сколько денег съедает рутина'),
+            h('p', {className:'dim'}, 'Выбери дело и укажи часы. Увидишь сумму в месяц и честный ответ, стоит ли отдавать это машине.')),
+          h(Link, {className:'btn', href:'/rutina/', go:props.go}, 'Посчитать')),
+        h('div', {className:'formats'},
+          PAGES.filter(function(p){ return p.type === 'try'; }).map(function(p){
+            const t = TRY[p.i];
+            return h(Link, {className:'fmt try', key:p.path, href:p.path, go:props.go},
+              h('p', {className:'label'}, t.time), h('h3', null, t.name), h('p', {className:'dim'}, t.text),
+              h('span', {className:'more'}, 'Попробовать →'));
+          })
+        ),
+        h('div', {className:'step2'},
+          h('div', null,
+            h('p', {className:'label'}, lessonInfo()),
+            h('h3', null, 'Хочешь научиться делать такое сам?'),
+            h('p', {className:'dim'}, LESSON.name + ': берём твою задачу и решаем её с ИИ вместе. Выбери, как удобнее.')),
+          h(LessonButtons, {go:props.go, about:'практическое занятие'})
+        )
+      )
+    );
+  }
+
+  function TryPage(props){
+    const t = props.item, box = useRef(null);
+    const [st, setSt] = useState('');
+    function copy(){
+      const manual = function(){
+        const r = document.createRange(); r.selectNodeContents(box.current);
+        const s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+        setSt('Текст выделен — скопируй его вручную.');
+      };
+      if (!navigator.clipboard){ manual(); return; }
+      navigator.clipboard.writeText(t.prompt).then(function(){ setSt('Скопировано. Теперь вставь в нейросеть.'); }, manual);
+    }
+    return h('div', {className:'page'}, h('div', {className:'wrap'},
+      h(Link, {className:'back', href:'/#try', go:props.go}, '← все бесплатные задачи'),
+      h('p', {className:'label', style:{marginBottom:'14px'}}, 'Бесплатно · ' + t.time),
+      h('h1', null, t.name),
+      h('p', {className:'sub'}, t.text + ' Понадобится: ' + t.need.charAt(0).toLowerCase() + t.need.slice(1) + '.'),
+      h('div', {className:'cols'},
+        h('div', {className:'blk'}, h('h3', null, 'Что делать'),
+          h('ol', {className:'steps'}, t.steps.map(function(s){ return h('li', {key:s}, s); }))),
+        h('div', {className:'blk'}, h('h3', null, 'Готовый запрос'),
+          h('div', {className:'prompt', ref:box, tabIndex:0}, t.prompt),
+          h('button', {className:'btn', type:'button', onClick:copy}, 'Скопировать запрос'),
+          h('p', {className:'note ok', role:'status', style:{textAlign:'left', marginTop:'10px', minHeight:'18px'}}, st))),
+      h('h2', {className:'next'}, 'Получилось? Что дальше'),
+      h('div', {className:'formats'},
+        h('div', {className:'fmt hot'}, h('h3', null, 'Пусть работает само'), h('p', {className:'dim'}, t.make),
+          h(Link, {className:'btn', href:'/#zayavka', go:props.go, topic:'Сделайте мне: ' + t.short}, 'Сделайте мне')),
+        h('div', {className:'fmt'}, h('p', {className:'label'}, lessonInfo()), h('h3', null, 'Хочу научиться'),
+          h('p', {className:'dim'}, t.learn + ' ' + LESSON.name + ' на твоей задаче.'),
+          h(LessonButtons, {go:props.go, about:t.short})))
+    ));
+  }
+
+  function Start(props){
+    return h('section', {className:'section', id:'start'},
+      h('div', {className:'wrap'},
+        SectionHead('Шаг 1 · быстрый старт', 'Начни с одной простой вещи',
+          'Выбери, что нужно, и как тебе удобнее: сделать самому по уроку, вместе с тьютором или отдать нам.'),
+        h('div', {className:'formats'},
+          QUICK.map(function(q){
+            return h('div', {className:'fmt', key:q.name},
+              h('h3', null, q.name), h('p', {className:'dim'}, q.text), h('p', {className:'dim'}, q.need),
+              h('div', {className:'ways'}, h(Link, {className:'way free', href:q.free[0], go:props.go}, h('span', null, h('b', null, 'Попробовать самому'), h('small', null, q.free[1])), h('em', null, 'Бесплатно')), waysOf(q).map(function(w){
+                return h(Link, {className:'way', key:w.name, href:'/#zayavka', go:props.go, topic:w.topic},
+                  h('span', null, h('b', null, w.name), h('small', null, w.sub)), h('em', null, rub(w.price)));
+              })));
+          })
+        ),
+        h('div', {className:'step2'},
+          h('div', null, h('p', {className:'label'}, 'Большой пакет'), h('h3', null, SITE_AGENT.name),
+            h('ul', {className:'plain'}, SITE_AGENT.list.map(function(x){ return h('li', {key:x}, x); })),
+            h('p', {className:'dim'}, 'Если нужна просто страница по шаблону, хватит варианта «Сайт-страница» выше.')),
+          h('div', {className:'buy'}, h('div', {className:'price'}, rub(SITE_AGENT.price), h('small', null, SITE_AGENT.days)),
+            h(Link, {className:'btn', href:'/#zayavka', go:props.go, topic:'Сделайте мне: ' + SITE_AGENT.name}, 'Обсудить'),
+            h('a', {className:'btn ghost', href:'/angar-site/pult/'}, 'Попробовать пульт'))),
+        h('div', {className:'step2'},
+          h('div', null,
+            h('p', {className:'label'}, 'Шаг 2 · разбор бизнеса'),
+            h('h3', null, 'Не знаешь, что автоматизировать?'),
+            h('p', {className:'dim'}, 'Ответь на шесть вопросов о том, как всё устроено сейчас. Сразу увидишь варианты решений, примерную цену и сроки.')),
+          h(Link, {className:'btn', href:'/razbor/', go:props.go}, 'Разобрать мой бизнес')
+        ),
+        h('p', {className:'draft'}, 'Цены и сроки черновые — уточним после разговора.')
+      )
+    );
+  }
+
+  function Razbor(props){
+    const [n, setN] = useState(0);
+    const [a, setA] = useState({});
+    const [residents, setResidents] = useState([]), [mode, setMode] = useState('');
+    const top = useRef(null);
+    const q = QUESTIONS[n];
+    useEffect(function(){ fetch('/angar-site/api/residents').then(function(r){ return r.ok ? r.json() : []; }).then(setResidents, function(){}); }, []);
+    useEffect(function(){ if (top.current) top.current.focus({preventScroll:true}); window.scrollTo({top:0, behavior:'instant'}); }, [n]);
+
+    function put(v){ const x = Object.assign({}, a); x[q.id] = v; setA(x); }
+    function pick(o){
+      if (q.type === 'one'){ put(o); return; }
+      const cur = a[q.id] || [];
+      if (cur.indexOf(o) >= 0) put(cur.filter(function(x){ return x !== o; }));
+      else if (!q.max || cur.length < q.max) put(cur.concat(o));
+    }
+    const back = h('button', {className:'back', type:'button', onClick:function(){ setN(n - 1); }}, '← назад');
+
+    if (!q){
+      const plan = estimate(a);
+      const skills = plan.reduce(function(s, p){ return s.concat(p.easy.skills, p.full.skills); }, [])
+        .filter(function(s, i, all){ return all.indexOf(s) === i; });
+      const found = pickTeam(skills, residents), people = found.team;
+      const sum = ['Дело: ' + a.biz, 'команда: ' + a.team, 'клиенты: ' + a.channels.join(', '), 'учёт: ' + a.tools.join(', '),
+        'часов в неделю: ' + a.hours, 'задачи: ' + plan.map(function(p){
+          return p.pain + ' (просто ' + rub(p.easy.price) + ', полностью ' + rub(p.full.price) + ')'; }).join('; ')].join('. ');
+      const card = function(label, v, hot){
+        return h('div', {className:'fmt' + (hot ? ' hot' : '')},
+          h('p', {className:'label'}, label), h('h3', null, v.name), h('p', {className:'dim'}, 'Делает: ' + (v.by || 'специалист').toLowerCase()),
+          h('div', {className:'price', style:{marginTop:'auto'}}, rub(v.price), h('small', null, v.days)),
+          v.systems && v.systems.length ? h('p', {className:'dim'}, 'В цене связь с тем, что уже есть: ' + v.systems.join(', ')) : null,
+          h('p', {className:'dim'}, 'Кто нужен: ' + v.skills.join(', ')),
+          v.quick === undefined ? null : h(Link, {className:'more2', href:'/#start', go:props.go}, 'Дешевле: научиться самому, от ' + rub([QUICK[v.quick].ways[0]])));
+      };
+      return h('div', {className:'page'}, h('div', {className:'wrap'}, back,
+        h('h1', {ref:top, tabIndex:-1}, 'Вот что можно сделать'),
+        h('p', {className:'sub'}, 'Начни с первого простого варианта: он быстрее и дешевле. Полный понадобится, если простой приживётся.'),
+        plan.map(function(p, i){
+          return h('section', {className:'plan', key:p.pain},
+            h('h2', null, (i + 1) + '. ' + p.pain),
+            p.self ? h('p', {className:'selfdo'}, 'Можно начать самому, бесплатно: ', h(Link, {href:selfHref(p.self), go:props.go}, p.self)) : null,
+            h('div', {className:'formats'}, card(i === 0 ? 'Просто · начни с этого' : 'Просто', p.easy, i === 0), card('Полностью', p.full)));
+        }),
+        h('section', {className:'plan'}, h('h2', null, 'Кто сделает'),
+          people.length ? h('div', {className:'formats'}, people.map(function(m){
+            return h(m.who.url ? 'a' : 'div', Object.assign({className:'fmt', key:m.who.name}, m.who.url ? {href:m.who.url, target:'_blank', rel:'noopener'} : {}),
+              h('h3', null, m.who.name), h('p', {className:'dim'}, 'Возьмёт на себя: ' + m.takes.join(', ')),
+              h('p', {className:'dim'}, [m.proven.length ? 'Уже делал похожее' : '', m.who.price].filter(Boolean).join(' · ')));
+          }), found.missing.length ? h('p', {className:'dim'}, 'Ещё подберём человека на: ' + found.missing.join(', ') + '.') : null) : h('p', {className:'dim'}, 'Куратор подберёт резидента Ангара по навыкам и похожим проектам: ' + skills.join(', ') + '.')),
+        h('p', {className:'draft', style:{marginBottom:'22px'}}, 'Это примерный расчёт по твоим ответам, а не предложение цены. Точная сумма — после разговора.'),
+        h('p', {className:'label', id:'m-l'}, 'Как удобнее работать'),
+        h('div', {className:'opts', role:'group', 'aria-labelledby':'m-l', style:{margin:'12px 0 24px'}}, MODES.filter(function(m){ return m.id !== 'Стать исполнителем'; }).map(function(m){
+          return h('button', {type:'button', className:'opt', key:m.id, 'aria-pressed':mode === m.id, onClick:function(){ setMode(mode === m.id ? '' : m.id); }}, m.id); })),
+        h(Link, {className:'btn', href:'/#zayavka', go:props.go, topic:sum + (mode ? '\nФормат: ' + mode + '.' : '')}, 'Отправить этот разбор')
+      ));
+    }
+
+    const v = a[q.id], ready = q.type === 'text' ? !!(v && v.trim()) : !!(v && v.length);
+    return h('div', {className:'page'}, h('div', {className:'wrap'},
+      n ? back : h(Link, {className:'back', href:'/#start', go:props.go}, '← на главную'),
+      h('p', {className:'label', style:{marginBottom:'14px'}}, 'Вопрос ' + (n + 1) + ' из ' + QUESTIONS.length),
+      h('h1', {ref:top, tabIndex:-1, id:'q'}, q.q),
+      h('form', {className:'quiz', onSubmit:function(e){ e.preventDefault(); if (ready) setN(n + 1); }},
+        q.type === 'text'
+          ? h('input', {key:q.id, value:v || '', maxLength:120, 'aria-labelledby':'q', placeholder:q.hint, onChange:function(e){ put(e.target.value); }})
+          : h(Fragment, null, q.hint ? h('p', {className:'dim'}, q.hint) : null,
+              h('div', {className:'opts', role:'group', 'aria-labelledby':'q'}, q.options.map(function(o){
+                const on = q.type === 'one' ? v === o : (v || []).indexOf(o) >= 0;
+                return h('button', {type:'button', key:o, className:'opt', 'aria-pressed':on,
+                  disabled:!on && !!q.max && (v || []).length >= q.max, onClick:function(){ pick(o); }}, o);
+              }))),
+        h('button', {className:'btn', type:'submit', disabled:!ready}, n === QUESTIONS.length - 1 ? 'Показать варианты' : 'Дальше')
+      )
+    ));
+  }
+
+  function Rooms(props){
+    return h('section', {className:'section', id:'rooms'},
+      h('div', {className:'wrap'},
+        SectionHead('Кабинеты', 'Что происходит за стенами',
+          'Двенадцать кабинетов под одной крышей. Ты не покупаешь курс — ты покупаешь доступ к людям, которые каждый день что-то делают руками.'),
+        h('div', {className:'rooms'},
+          ROOMS.map(function(r, i){
+            return h(Link, {className:'room', key:r[0], href:roomPath(i), go:props.go},
+              h('em', null, r[0]), h('h3', null, r[1]), h('p', null, r[2]),
+              h('span', {className:'more'}, 'Зайти →'));
+          })
+        )
+      )
+    );
+  }
+
+  function Professions(props){
+    const cats = ['Все'].concat(Object.keys(DATA));
+    const [active, setActive] = useState('Все');
+    const items = active === 'Все'
+      ? Object.keys(DATA).reduce(function(a,k){
+          return a.concat(DATA[k].map(function(it){ return [it[0], it[1], k]; })); }, [])
+      : DATA[active].map(function(it){ return [it[0], it[1], active]; });
+
+    return h('section', {className:'section', id:'prof'},
+      h('div', {className:'wrap'},
+        SectionHead('Кому это нужно', 'Найди свою профессию в списке',
+          'Искусственный интеллект давно не про айтишников. Нажми на своё дело — покажем, что именно можем сделать для тебя и твоего бизнеса: как он возьмёт на себя рутину, автоматизирует процессы и освободит тебе вечера.'),
+        h('div', {className:'tabs', role:'tablist'},
+          cats.map(function(c){
+            return h('button', {key:c, className:'tab', role:'tab', 'aria-selected': active === c,
+              onClick:function(){ setActive(c); }}, c);
+          })
+        ),
+        h('div', {className:'grid-prof'},
+          items.map(function(it){
+            return h(Link, {className:'prof', key:it[0], href:'/professii/' + slug(it[0]) + '/', go:props.go},
+              h('b', null, it[0]), h('span', null, it[1]));
+          })
+        ),
+        h('p', {className:'count'}, items.length + ' направлений — список открытый, своё дело можно вписать в заявке')
+      )
+    );
+  }
+
+  function Formats(){
+    return h('section', {className:'section', id:'formats'},
+      h('div', {className:'wrap'},
+        SectionHead('Как войти', 'Четыре двери в ангар',
+          'Приехать и работать внутри среди своих. Смотреть онлайн из любого города. Отучиться и собрать портфолио. Или прийти со своей задачей и уйти с готовым решением.'),
+        h('div', {className:'formats'},
+          FORMATS.map(function(f){
+            return h('div', {className:'fmt' + (f[4] ? ' hot' : ''), key:f[0]},
+              h('h3', null, f[0]),
+              h('div', {className:'price'}, f[1], h('small', null, f[2])),
+              h('ul', null, f[3].map(function(li){ return h('li', {key:li}, li); })));
+          })
+        ),
+        h('p', {className:'draft'}, 'Цифры черновые — поставим финальные, когда посчитаем аренду и загрузку зала.')
+      )
+    );
+  }
+
+  function Efir(){
+    return h('section', {className:'section', id:'efir'},
+      h('div', {className:'wrap'},
+        SectionHead('Эфиры', 'Всё видно вживую',
+          'Эфиры идут по понедельникам, средам и пятницам. Приходят люди самых разных профессий и показывают, какие задачи решают здесь и сейчас. Не нужно верить на слово — включаешь и смотришь. А ещё из ангара каждую неделю выходят новые мини-продукты, и это тоже видно в эфире.'),
+        h('div', {className:'efir'},
+          h('div', null,
+            STEPS.map(function(s){
+              return h('div', {className:'step', key:s[0]},
+                h('em', null, s[0]), h('div', null, h('b', null, s[1]), h('span', null, s[2])));
+            })
+          ),
+          h('div', null,
+            h('p', {className:'label', style:{marginBottom:'14px'}}, 'Кто приходит в гости'),
+            h('p', {style:{color:'var(--sand-dim)', marginBottom:'24px', fontWeight:300}},
+              'Стоматолог, автосалон, флорист, юрист, владелец кофейни. Рассказывают, что у них поменялось после внедрения, и во сколько это обошлось. Без продаж со сцены.'),
+            h('p', {className:'label', style:{marginBottom:'14px'}}, 'Как попасть в эфир'),
+            h('p', {style:{color:'var(--sand-dim)', fontWeight:300}},
+              'Оставь заявку и напиши, чем занимаешься. Разберём твою задачу прямо на камеру — бесплатно, а решение останется тебе.')
+          )
+        )
+      )
+    );
+  }
+
+  const LEADS = SITE.leadsOn || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  /* откуда пришёл: ссылка вида /?from=rolik-1 или utm_source */
+  function source(){ try { return sessionStorage.getItem('from') || ''; } catch(e){ return ''; } }
+  (function(){
+    const q = new URLSearchParams(location.search), v = q.get('from') || [q.get('utm_source'), q.get('utm_content')].filter(Boolean).join('/');
+    if (v) try { sessionStorage.setItem('from', v.slice(0, 60)); } catch(e){}
+  })();
+
+  /* список с сервера: null — грузится, false — ошибка */
+  function useList(url){
+    const [list, setList] = useState(null);
+    useEffect(function(){ fetch(url).then(function(r){ if (!r.ok) throw 0; return r.json(); }).then(setList).catch(function(){ setList(false); }); }, []);
+    return list;
+  }
+  function ListPage(props){
+    const l = props.list;
+    return h('div', {className:'page'}, h('div', {className:'wrap'},
+      h('h1', null, props.title), h('p', {className:'sub'}, props.text), props.top || null,
+      l === null ? h('p', {className:'dim', role:'status'}, 'Загружаем…')
+        : l === false ? h('p', {className:'dim', role:'status'}, 'Не получилось загрузить. Обнови страницу.')
+        : l.length ? props.children : h('div', {className:'step2'}, h('div', null, h('h3', null, props.empty), h('p', {className:'dim'}, props.emptyText)),
+            h(Link, {className:'btn', href:'/#zayavka', go:props.go, topic:props.topic}, props.btn))));
+  }
+  function plural(n, a, b, c){ const d = n % 10, e = n % 100; return n + ' ' + (d === 1 && e !== 11 ? a : d > 1 && d < 5 && (e < 12 || e > 14) ? b : c); }
+
+  function PeoplePage(props){
+    const all = useList('/angar-site/api/residents'), [dir, setDir] = useState('');
+    const d = DIRECTIONS.find(function(x){ return x.name === dir; });
+    const list = all && d ? all.filter(function(r){ return r.skills.some(function(s){ return d.skills.indexOf(s) >= 0; }); }) : all;
+    return h(ListPage, {list:list, go:props.go, title:'Люди Ангара', text:'Снимают видео, пишут музыку, рисуют, проектируют дома, собирают сайты и ботов. Здесь только те, чью работу мы видели сами.',
+      top:h('div', {className:'opts', role:'group', 'aria-label':'Направление', style:{marginBottom:'34px'}}, [''].concat(DIRECTIONS.map(function(x){ return x.name; })).map(function(n){
+        return h('button', {type:'button', className:'opt', key:n, 'aria-pressed':dir === n, onClick:function(){ setDir(n); }}, n || 'Все'); })),
+      empty:d ? 'Здесь пока никого' : 'Собираем первую команду',
+      emptyText:d ? 'Расскажи, кто нужен, и мы поищем среди тех, кого знаем.' : 'Скоро здесь появятся люди, за которых мы готовы поручиться. Хочешь быть среди первых?',
+      topic:d ? 'Ищу человека: ' + dir : 'Хочу стать резидентом', btn:d ? 'Найти человека' : 'Хочу в резиденты'},
+      list && h('div', {className:'formats'}, list.map(function(r){
+        return h('article', {className:'fmt person', key:r.name + r.photo},
+          r.photo ? h('img', {src:r.photo, alt:r.name, loading:'lazy'}) : h('div', {className:'noface', 'aria-hidden':true}, r.name.charAt(0)),
+          h('h3', null, r.name), r.about ? h('p', {className:'dim'}, r.about) : null,
+          r.skills.length ? h('p', {className:'dim'}, 'Умеет: ' + r.skills.join(', ')) : null,
+          r.works.length ? h('div', {className:'works'}, r.works.map(function(w, k){ return h('a', {key:w, href:w, target:'_blank', rel:'noopener', 'aria-label':'Открыть работу ' + (k + 1)}, h('img', {src:w, alt:'', loading:'lazy'})); })) : null,
+          r.projects.length ? h('ul', null, r.projects.slice(0, 3).map(function(p, k){ return h('li', {key:k}, p.url ? h('a', {className:'more2', href:p.url, target:'_blank', rel:'noopener'}, p.name) : p.name); })) : null,
+          h('p', {className:'label'}, [r.done ? plural(r.done, 'заказ сдан', 'заказа сдано', 'заказов сдано') : '', r.free ? 'берёт заказы' : 'сейчас без мест', r.price].filter(Boolean).join(' · ')),
+          r.url ? h('a', {className:'more2', href:r.url, target:'_blank', rel:'noopener'}, 'Посмотреть все работы') : null,
+          h(Link, {className:'btn ghost', href:'/#zayavka', go:props.go, topic:'Хочу поработать с человеком: ' + r.name}, 'Обсудить задачу'));
+      })));
+  }
+  function CasesPage(props){
+    const list = useList('/angar-site/api/cases');
+    return h(ListPage, {list:list, go:props.go, title:'Что было и что стало', text:'Задачи настоящих людей. Показываем только с их согласия.',
+      empty:'Снимаем первые истории', emptyText:'Скоро покажем задачи первых клиентов: что было, что сделали и что изменилось. Твоя может стать одной из них.', topic:'Хочу стать кейсом Ангара', btn:'Рассказать о задаче'},
+      list && list.map(function(c, i){
+        return h('article', {className:'case', key:i},
+          c.photo ? h('img', {src:c.photo, alt:c.who || c.title, loading:'lazy'}) : null,
+          h('div', null, c.who ? h('p', {className:'label'}, c.who) : null, h('h2', null, c.title),
+            h('div', {className:'ba'}, h('div', null, h('b', null, 'Было'), h('p', null, c.before)), h('div', null, h('b', null, 'Стало'), h('p', null, c.after))),
+            c.quote ? h('blockquote', null, '«' + c.quote + '»') : null,
+            c.url ? h('a', {className:'more2', href:c.url, target:'_blank', rel:'noopener'}, 'Смотреть интервью') : null));
+      }));
+  }
+
+  /* Калькулятор рутины: только числа человека, ничего не отправляет */
+  const ROUTINES = SOLUTIONS.filter(function(s){ return ['Нужно принимать оплату онлайн','Мало новых клиентов','Клиенты не возвращаются','Заявки теряются'].indexOf(s.pain) < 0; });
+  const PARTS = [[.25,'Четверть'],[.5,'Половину'],[.75,'Почти всё']];
+  function selfHref(x){ return x === 'Свой сайт за 2 минуты' ? '/sait/' : '/poprobuy/' + slug(x) + '/'; }
+  function RoutinePage(props){
+    const [pain, setPain] = useState(ROUTINES[0].pain), [hours, setHours] = useState('5'), [pay, setPay] = useState('60000'), [part, setPart] = useState(.5);
+    const s = ROUTINES.find(function(x){ return x.pain === pain; });
+    const n = function(v, max){ const x = parseFloat(String(v).replace(',', '.').replace(/\s/g, '')); return x > 0 && x <= max ? x : 0; };
+    const H = n(hours, 80), P = n(pay, 3000000), ok = H && P, r = ok ? routine(H, P, part, s.easy.price) : null;
+    const round = function(x){ return rub([x < 1000 ? Math.round(x / 10) * 10 : Math.round(x / 100) * 100]); };
+    const num = function(x){ return (x < 10 ? Math.round(x * 10) / 10 : Math.round(x)).toLocaleString('ru-RU'); };
+    const weak = r && r.months[0] > 12, fast = r && r.months[1] < 1;
+    const pick = function(list, val, set){ return list.map(function(o){ return h('button', {type:'button', className:'opt', key:o[0], 'aria-pressed':val === o[0], onClick:function(){ set(o[0]); }}, o[1]); }); };
+    const topic = ok ? 'Сделайте мне: ' + pain + '. Посчитали: ' + num(H) + ' ч в неделю, это около ' + round(r.cost) + ' в месяц.' : 'Сделайте мне: ' + pain;
+    return h('div', {className:'page'}, h('div', {className:'wrap'},
+      h('h1', null, 'Сколько денег съедает рутина'),
+      h('p', {className:'sub'}, 'Минута, без регистрации. Считаем только по твоим числам, они остаются у тебя в браузере.'),
+      h('div', {className:'maker'},
+        h('div', {className:'mform'},
+          h('p', {className:'label', id:'r-pain'}, 'Какое дело'),
+          h('div', {className:'opts', role:'group', 'aria-labelledby':'r-pain'}, pick(ROUTINES.map(function(x){ return [x.pain, x.pain]; }), pain, setPain)),
+          h('div', {className:'field'}, h('label', {htmlFor:'r-h'}, 'Часов в неделю на это'), h('input', {id:'r-h', inputMode:'decimal', value:hours, maxLength:5, onChange:function(e){ setHours(e.target.value); }})),
+          h('div', {className:'field'}, h('label', {htmlFor:'r-p'}, 'Сколько в месяц получает тот, кто это делает, ₽'), h('input', {id:'r-p', inputMode:'numeric', value:pay, maxLength:9, onChange:function(e){ setPay(e.target.value); }}),
+            h('p', {className:'dim'}, 'Делаешь сам? Впиши, сколько хочешь зарабатывать.')),
+          h('p', {className:'label', id:'r-part'}, 'Сколько можно отдать машине, на твой взгляд'),
+          h('div', {className:'opts', role:'group', 'aria-labelledby':'r-part'}, pick(PARTS, part, setPart))),
+        h('div', {className:'fmt hot sum', role:'status'}, !ok ? h('p', {className:'dim'}, 'Впиши часы от 0 до 80 и оплату, и здесь появится расчёт.') : h(Fragment, null,
+          h('p', {className:'label'}, 'Рутина стоит'), h('div', {className:'big'}, round(r.cost), h('small', null, 'в месяц')),
+          h('p', null, 'Это ' + num(r.hours) + ' ч в месяц, а за год примерно ' + plural(Math.max(1, Math.round(r.hours * 12 / 8)), 'рабочий день', 'рабочих дня', 'рабочих дней') + '.'),
+          h('p', null, 'Если отдать машине ' + PARTS.find(function(x){ return x[0] === part; })[1].toLowerCase() + ', освободится времени примерно на ' + round(r.saved) + ' в месяц.'),
+          h('hr'), h('h3', null, s.easy.name), h('p', {className:'dim'}, rub(s.easy.price) + ' · ' + s.easy.days),
+          h('p', null, weak ? 'Честно: за деньги это отдавать невыгодно, окупаться будет больше года. Начни с бесплатного способа.'
+            : fast ? 'По твоим числам окупится меньше чем за месяц.' : 'По твоим числам окупится примерно за ' + (num(r.months[0]) === num(r.months[1]) ? num(r.months[0]) : num(r.months[0]) + '–' + num(r.months[1])) + ' мес.'),
+          s.self ? h(Link, {className:'btn' + (weak ? '' : ' ghost'), href:selfHref(s.self), go:props.go}, 'Сделать самому бесплатно') : weak ? h(Link, {className:'btn', href:'/#try', go:props.go}, 'Бесплатные уроки') : null,
+          h(Link, {className:'btn' + (weak ? ' ghost' : ''), href:'/#zayavka', go:props.go, topic:topic}, 'Отдать это машине')))),
+      h('p', {className:'draft', style:{marginTop:'28px'}}, 'Это прикидка, а не обещание: ' + WORK_HOURS + ' рабочих часа в месяц, без налогов и платы за сервисы. Цены решений черновые.'),
+      h('div', {className:'step2'}, h('div', null, h('h3', null, 'Таких дел несколько?'), h('p', {className:'dim'}, 'Ответь на шесть вопросов и получи варианты сразу для всего бизнеса.')),
+        h(Link, {className:'btn ghost', href:'/razbor/', go:props.go}, 'Разобрать мой бизнес'))));
+  }
+
+  /* Свой сайт за 2 минуты: агент «Веб» работает прямо в браузере, ничего не отправляя */
+  let DRAFT = null;                                  // собранный сайт: переживает переход к заявке, уходит только вместе с ней
+  const SAMPLES = {
+    'Красота':['Маникюр и педикюр в Казани','Маникюр\nПедикюр\nСнятие и укрепление'],
+    'Ремонт':['Ремонт квартир под ключ в Казани','Ванная комната\nКухня\nКвартира целиком'],
+    'Уроки':['Английский для взрослых и детей','Пробный урок\nЗанятие один на один\nМини-группа'],
+    'Съёмка':['Фотосъёмка семьи, свадеб и бизнеса','Семейная съёмка\nСвадьба\nСъёмка для бизнеса'],
+    'Авто':['Ремонт и обслуживание автомобилей','Диагностика\nЗамена масла\nРемонт подвески']
+  };
+  const EXAMPLE = {name:'Твоё название', offer:'Что ты делаешь и для кого', services:'Первая услуга — 1 000 ₽\nВторая услуга — 2 000 ₽', phone:'+7 900 000-00-00'};
+  function SitePage(props){
+    const [f, setF] = useState(DRAFT || {name:'', offer:'', services:'', phone:'', telegram:'', style:'Светлый'});
+    const [web, setWeb] = useState(null), [msg, setMsg] = useState(''), [done, setDone] = useState(false);
+    useEffect(function(){ import('/angar-site/js/site-agent.mjs').then(setWeb, function(){ setWeb(false); }); }, []);
+    function put(k, v){ setF(function(o){ const x = Object.assign({}, o); x[k] = v; return x; }); setMsg(''); }
+    const inp = function(k, label, ph, more){
+      return h('div', {className:'field'}, h('label', {htmlFor:'s-' + k}, label),
+        h(k === 'services' ? 'textarea' : 'input', Object.assign({id:'s-' + k, value:f[k], placeholder:ph, onChange:function(e){ put(k, e.target.value); }}, more)));
+    };
+    const shown = Object.assign({}, EXAMPLE, {phone:f.telegram ? '' : EXAMPLE.phone});
+    Object.keys(f).forEach(function(k){ if (f[k].trim()) shown[k] = f[k]; });
+    const view = web && web.cleanBrief(shown), empty = !f.name && !f.offer && !f.services;
+    const html = useMemo(function(){ return web ? web.buildSite(view.brief || Object.assign({about:'', steps:'', address:'', hours:'', telegram:''}, shown, {telegram:''})) : ''; }, [web, JSON.stringify(shown)]);
+    const frame = useRef(null);
+    useEffect(function(){                            // обновляем на месте, без перезагрузки рамки; скрипты в ней запрещены
+      const d = html && frame.current && frame.current.contentDocument; if (!d) return;
+      const y = d.scrollingElement ? d.scrollingElement.scrollTop : 0;
+      d.open(); d.write(html); d.close();
+      d.addEventListener('click', function(e){ e.preventDefault(); });
+      if (d.scrollingElement) d.scrollingElement.scrollTop = y;
+    }, [html]);
+    function check(){
+      const r = web ? web.cleanBrief(f) : {error:'Страница ещё загружается, подожди секунду.'};
+      setMsg(r.error || ''); if (r.brief) DRAFT = f; else document.getElementById('s-msg').scrollIntoView({block:'center', behavior:'smooth'}); return !!r.brief;
+    }
+    function take(){
+      if (!check()) return;
+      const a = document.createElement('a'), u = URL.createObjectURL(new Blob([web.buildSite(web.cleanBrief(f).brief)], {type:'text/html'}));
+      a.href = u; a.download = 'moy-sait.html'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(u); }, 10000);
+      setDone(true); setMsg('Файл moy-sait.html сохранён. Открой его двойным щелчком.');
+    }
+    function share(){
+      const u = location.origin + BASE + '/sait/?from=drug';
+      if (navigator.share) navigator.share({title:'Собери свой сайт за 2 минуты', url:u}).catch(function(){});
+      else if (navigator.clipboard) navigator.clipboard.writeText(u).then(function(){ setMsg('Ссылка скопирована.'); }, function(){ setMsg('Ссылка для друга: ' + u); });
+      else setMsg('Ссылка для друга: ' + u);
+    }
+    const publish = 'Сделайте мне: Опубликовать мой сайт «' + f.name.trim() + '». Собранный сайт приложен к заявке.';
+    return h('div', {className:'page'}, h('div', {className:'wrap'},
+      h('h1', null, 'Твой сайт за 2 минуты'),
+      h('p', {className:'sub'}, 'Пиши, и страница соберётся на глазах. Бесплатно и без регистрации. Пока ты не отправишь заявку, данные остаются у тебя в браузере.'),
+      h('div', {className:'maker'},
+        h('div', {className:'mform'},
+          h('div', {className:'opts', role:'group', 'aria-label':'Заготовка по делу'}, Object.keys(SAMPLES).map(function(k){
+            return h('button', {type:'button', className:'opt', key:k, onClick:function(){ setF(function(o){ return Object.assign({}, o, {offer:SAMPLES[k][0], services:SAMPLES[k][1]}); }); }}, k); })),
+          inp('name', 'Название или твоё имя', 'Мастерская Анны', {maxLength:80}),
+          inp('offer', 'Что делаешь и для кого', 'Ремонт стиральных машин в Казани', {maxLength:160}),
+          inp('services', 'Услуги, каждая с новой строки', 'Диагностика — 500 ₽', {rows:4, maxLength:3000}),
+          inp('phone', 'Телефон', '+7 …', {type:'tel', maxLength:40}), inp('telegram', 'Или телеграм', '@имя', {maxLength:60}),
+          h('div', {className:'opts', role:'group', 'aria-label':'Стиль'}, ['Светлый','Тёмный','Спокойный'].map(function(s){
+            return h('button', {type:'button', className:'opt', key:s, 'aria-pressed':f.style === s, onClick:function(){ put('style', s); }}, s); })),
+          h('button', {type:'button', className:'btn', onClick:take}, 'Забрать сайт бесплатно'),
+          h('p', {className:'mmsg', id:'s-msg', role:'status'}, msg)),
+        h('div', {className:'mview'}, h('p', {className:'label'}, empty ? 'Пример: впиши своё' : 'Так увидят клиенты'),
+          web === false ? h('p', {className:'dim'}, 'Не получилось загрузить. Обнови страницу.') : h('iframe', {title:'Твой сайт', sandbox:'allow-same-origin', ref:frame}))),
+      h('h2', {className:'next'}, done ? 'Сайт готов. Пусть его увидят клиенты' : 'Когда сайт понравится'),
+      h('div', {className:'formats'},
+        h('div', {className:'fmt hot'}, h('h3', null, 'Выложить в интернет'), h('p', {className:'dim'}, 'Опубликуем то, что ты собрал, и пришлём ссылку. Свой адрес оплачивается отдельно.'),
+          h('div', {className:'price', style:{marginTop:'auto'}}, rub([PUBLISH_PRICE])), h(Link, {className:'btn', href:'/#zayavka', go:function(a, b){ if (check()) props.go(a, b); }, topic:publish}, 'Опубликовать')),
+        h('div', {className:'fmt'}, h('h3', null, 'Сделать лучше'), h('p', {className:'dim'}, 'Фото, тексты и свой стиль: с тьютором, под ключ или большой пакет «Сайт с агентом».'),
+          h('div', {className:'price', style:{marginTop:'auto'}}, 'от ' + rub([QUICK[0].ways[1]])), h(Link, {className:'btn ghost', href:'/#start', go:props.go}, 'Выбрать способ')),
+        h('div', {className:'fmt'}, h('h3', null, 'Показать другу'), h('p', {className:'dim'}, 'У кого ещё нет сайта? Отправь ссылку, пусть соберёт свой.'),
+          h('button', {type:'button', className:'btn ghost', onClick:share}, 'Отправить ссылку'))),
+      h('p', {className:'draft'}, 'Цены черновые, уточним до начала работы.')
+    ));
+  }
+
+  function Work(props){
+    return h('section', {className:'section', id:'format'}, h('div', {className:'wrap'},
+      SectionHead('Как будем работать', 'Отдать, сделать вместе или научиться', 'Есть своё дело или только хочешь войти в профессию: выбери, что ближе. Формат можно поменять по дороге.'),
+      h('div', {className:'formats'}, WORK.map(function(w){
+        return h('div', {className:'fmt', key:w.name}, h('h3', null, w.name), h('p', {className:'dim'}, w.text),
+          h('ul', null, w.list.map(function(x){ return h('li', {key:x}, x); })),
+          h('div', {className:'price', style:{marginTop:'auto'}}, w.price, h('small', null, w.small)),
+          h('div', {className:'modes'}, w.go.map(function(g, i){
+            return h(Link, {key:g[0], className:'btn' + (i ? ' ghost' : ''), href:'/#zayavka', go:props.go, topic:(LEARN[g[0]] ? LEARN[g[0]] + '. ' : 'Моя задача: \n') + 'Формат: ' + g[0] + '.'}, g[1]); })));
+      })),
+      h('p', {className:'draft'}, 'Цены черновые. Проект, домен и данные в любом случае остаются твоими.')));
+  }
+
+  function Levels(props){
+    return h('section', {className:'section', id:'who-does'}, h('div', {className:'wrap'},
+      SectionHead('Кто что делает', 'Не плати за то, что можешь сам', 'Что-то сделаешь сам с ИИ, типовое соберёт агент, а сложное возьмёт специалист.'),
+      h('div', {className:'formats'}, LEVELS.map(function(l){
+        return h('div', {className:'fmt', key:l.who}, h('p', {className:'label'}, l.price), h('h3', null, l.who), h('p', {className:'dim'}, l.text),
+          h('ul', null, l.list.map(function(x){ return h('li', {key:x}, x); })), h(Link, {className:'btn ghost', href:l.href, go:props.go}, l.btn));
+      }))));
+  }
+
+  function People(props){
+    const steps = [['1','Научись','Приходи на занятие со своей задачей.'],['2','Попробуй','Сделай учебный заказ рядом с резидентом.'],['3','Бери заказы','Куратор принял работу — становишься резидентом Ангара.']];
+    return h('section', {className:'section', id:'people'}, h('div', {className:'wrap'},
+      SectionHead('Люди и заказы', 'Здесь учатся на настоящих задачах', 'Клиент приносит задачу, резидент её решает, куратор проверяет. Новые резиденты вырастают из учеников.'),
+      h('div', null, steps.map(function(s){ return h('div', {className:'step', key:s[0]}, h('em', null, s[0]), h('div', null, h('b', null, s[1]), h('span', null, s[2]))); })),
+      h('p', {className:'draft'}, 'Заработок не обещаем: он зависит от навыков и числа заказов.'),
+      h('p', {style:{marginTop:'24px'}}, h(Link, {className:'btn', href:'/#zayavka', go:props.go, topic:'Хочу стать резидентом'}, 'Хочу в резиденты'), ' ', h(Link, {className:'btn ghost', href:'/lyudi/', go:props.go}, 'Кто уже здесь'))));
+  }
+
+  function Lead(props){
+    const [st, setSt] = useState('idle');            // idle | busy | ok | off | err
+    const [task, setTask] = useState(props.topic || '');
+    const people = useList('/angar-site/api/residents') || [];
+    const fit = /^(Научиться|Хочу стать)/.test(task) ? [] : pickTeam(guessSkills(task), people, wantedName(task)).team;
+    function submit(e){
+      e.preventDefault();
+      if (st === 'busy') return;
+      if (!LEADS){ setSt('off'); return; }
+      const f = e.target, body = {};
+      ['name','contact','who','task','company'].forEach(function(k){ body[k] = f.elements[k].value.trim(); });
+      body.consent = f.elements.consent.checked; body.source = source();
+      if (DRAFT && task.indexOf('Опубликовать мой сайт') >= 0) body.site = DRAFT;
+      setSt('busy');
+      fetch('/api/lead', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)})
+        .then(function(r){ if (!r.ok) throw new Error(r.status); setSt('ok'); f.reset(); setTask(''); })
+        .catch(function(){ setSt('err'); });
+    }
+    const NOTE = {
+      idle: SITE.leadsOn ? '' : LEADS ? 'Тестовый режим: заявка сохранится на этом компьютере.' : 'Черновик сайта: приём заявок ещё не подключён.',
+      busy: 'Отправляем…',
+      ok: 'Заявка отправлена. Скоро свяжемся.',
+      off: 'Заявка не отправлена: приём заявок ещё не подключён.',
+      err: 'Не получилось отправить заявку. Попробуй ещё раз чуть позже.'
+    };
+    return h('section', {className:'section', id:'zayavka'},
+      h('div', {className:'wrap'},
+        h('div', {className:'cta'},
+          h('p', {className:'label'}, 'Одна кнопка'),
+          h('h2', null, 'Приезжай посмотреть или созвонимся'),
+          h('p', null, 'Оставь заявку — перезвоним, зададим три вопроса про твоё дело и скажем честно, есть тут для тебя польза или нет.'),
+          h('form', {onSubmit:submit},
+            h('div', {className:'field'}, h('label', {htmlFor:'nm'}, 'Как тебя зовут'),
+              h('input', {id:'nm', name:'name', required:true, maxLength:80, autoComplete:'name', placeholder:'Имя'})),
+            h('div', {className:'field'}, h('label', {htmlFor:'tel'}, 'Телефон или телеграм'),
+              h('input', {id:'tel', name:'contact', required:true, minLength:4, maxLength:80, placeholder:'+7 … или @имя'})),
+            h('div', {className:'field'}, h('label', {htmlFor:'who'}, 'Что интересно'),
+              h('select', {id:'who', name:'who', defaultValue:/^(Научиться|Хочу стать)/.test(task) ? 'Хочу учиться и работать в ИИ' : undefined},
+                h('option', null, 'Свой бизнес — хочу внедрить ИИ'),
+                h('option', null, 'Хочу учиться и работать в ИИ'),
+                h('option', null, 'Ищу рабочее место и комьюнити'),
+                h('option', null, 'Партнёрство и трафик'))),
+            h('div', {className:'field'}, h('label', {htmlFor:'task'}, 'Твоё дело или задача'),
+              h('textarea', {id:'task', name:'task', maxLength:1500, rows:task.length > 60 ? 7 : 2, value:task,
+                onChange:function(e){ setTask(e.target.value); }, placeholder:'Например, автосервис: запись клиентов. Или: нужен ролик с музыкой'}),
+              h('p', {className:'dim fit', role:'status'}, fit.length ? 'Похоже, подойдут: ' + fit.map(function(m){ return m.who.name + ' (' + m.takes.join(', ') + ')'; }).join('; ') + '. Точно решит куратор.' : '')),
+            h('input', {className:'trap', name:'company', tabIndex:-1, autoComplete:'off', 'aria-hidden':true}),
+            h('label', {className:'agree'},
+              h('input', {type:'checkbox', name:'consent', required:true}),
+              h('span', null, 'Даю ', h('a', {href:'/angar-site/soglasie/', target:'_blank'}, 'согласие на обработку персональных данных'))),
+            h('button', {className:'btn', type:'submit', disabled:st === 'busy', style:{marginTop:'6px'}}, 'Отправить заявку'),
+            h('p', {className:'note ' + st, role:'status'}, NOTE[st])
+          )
+        )
+      )
+    );
+  }
+
+  function RoomPage(props){
+    const r = ROOMS[props.i];
+    return h('div', {className:'page'},
+      h('div', {className:'wrap'},
+        h(Link, {className:'back', href:'/#rooms', go:props.go}, '← все кабинеты'),
+        h('p', {className:'label', style:{marginBottom:'14px'}}, 'Кабинет ' + r[0]),
+        h('h1', null, r[1]),
+        h('p', {className:'sub'}, r[2]),
+        h('div', {className:'cols'},
+          h('div', null,
+            h('div', {className:'blk'}, h('h3', null, 'Что здесь происходит'),
+              h('p', {style:{color:'var(--sand-dim)', fontWeight:300}}, r[3])),
+            h('div', {className:'blk'}, h('h3', null, 'Как работаем'),
+              h('ul', null, r[4].map(function(li){ return h('li', {key:li}, li); })))
+          ),
+          h('div', {className:'side'},
+            h('div', {className:'row'}, h('span', null, r[5][0]), h('span', null, r[5][1])),
+            h('div', {className:'row'}, h('span', null, r[6][0]), h('span', null, r[6][1])),
+            h(Link, {className:'btn', href:'/#zayavka', go:props.go, topic:props.topic}, 'Записаться в этот кабинет')
+          )
+        )
+      )
+    );
+  }
+
+  function ProfPage(props){
+    return h('div', {className:'page'},
+      h('div', {className:'wrap'},
+        h(Link, {className:'back', href:'/#prof', go:props.go}, '← все профессии'),
+        h('p', {className:'label', style:{marginBottom:'14px'}}, props.item.cat),
+        h('h1', null, props.item.name + ' и искусственный интеллект'),
+        h('p', {className:'sub'}, props.item.desc + '. Ниже — что мы обычно делаем для этой сферы. На встрече уточним под твой случай.'),
+        h('div', {className:'cols'},
+          h('div', null,
+            h('div', {className:'blk'}, h('h3', null, 'С чего начинаем'),
+              h('ul', null,
+                h('li', null, 'Разбираем твой обычный день и считаем, сколько часов уходит на переписку, запись и отчёты'),
+                h('li', null, 'Смотрим, откуда приходят клиенты и где они теряются'),
+                h('li', null, 'Выбираем одну задачу, которая быстрее всего вернёт деньги'))),
+            h('div', {className:'blk'}, h('h3', null, 'Что обычно собираем'),
+              h('ul', null,
+                h('li', null, 'Помощник, который отвечает клиентам и записывает, пока ты работаешь'),
+                h('li', null, 'Возврат тех, кто был у тебя однажды и пропал'),
+                h('li', null, 'Тексты, карточки и контент — без копирайтера на зарплате'),
+                h('li', null, 'Сайт или страницу, если их нет или за них стыдно'))),
+            h('div', {className:'blk'}, h('h3', null, 'Чего не обещаем'),
+              h('ul', null,
+                h('li', null, 'Что заявки польются сами по себе — работать всё равно придётся'),
+                h('li', null, 'Что машина заменит тебя: она заменит рутину вокруг тебя'),
+                h('li', null, 'Что сработает всё сразу — начинаем с одного, потом расширяем')))
+          ),
+          h('div', {className:'side'},
+            h('div', {className:'row'}, h('span', null, 'Первый разговор'), h('span', null, 'бесплатно, 1 час')),
+            h('div', {className:'row'}, h('span', null, 'Первое решение'), h('span', null, 'от ' + rub([490]))),
+            h('div', {className:'row'}, h('span', null, 'Срок'), h('span', null, 'от 1 дня')),
+            h('div', {className:'row'}, h('span', null, 'Обучение сотрудника'), h('span', null, 'входит')),
+            h(Link, {className:'btn', href:'/#zayavka', go:props.go, topic:props.item.topic}, 'Обсудить мой случай'),
+            h('p', {style:{fontSize:'11.5px', color:'var(--sand-dim)'}}, 'Цифры черновые — уточним после разговора.')
+          )
+        )
+      )
+    );
+  }
+
+  /* музыка: молчит, пока человек сам не нажмёт */
+  function Music(){
+    const ref = useRef(null);
+    const [on, setOn] = useState(false);
+    function toggle(){
+      const au = ref.current; if (!au) return;
+      if (on){ au.pause(); setOn(false); return; }
+      au.volume = 0.22;
+      au.play().then(function(){ setOn(true); }).catch(function(){ setOn(false); });
+    }
+    return h(Fragment, null,
+      h('audio', {ref:ref, src:MUSIC, loop:true, preload:'none'}),
+      h('button', {className:'sound' + (on ? ' on' : ''), onClick:toggle, 'aria-pressed':on,
+        'aria-label':'Музыка', title: on ? 'Выключить музыку' : 'Включить музыку'}, '♪')
+    );
+  }
+
+  function jumpTo(y){ window.scrollTo({top:y, behavior:'instant'}); }
+  function toHash(hash, smoothly){
+    const el = hash && document.getElementById(hash.slice(1));
+    if (el) el.scrollIntoView({behavior: smoothly ? 'smooth' : 'instant'});
+    return !!el;
+  }
+  function saveY(){ history.replaceState(Object.assign({}, history.state, {y:window.scrollY}), ''); }
+
+  function App(){
+    const [loc, setLoc] = useState({path:here(), hash:location.hash, y:history.state && history.state.y});
+    const [topic, setTopic] = useState('');
+    const view = findPage(loc.path);
+
+    function go(href, about){
+      const u = new URL(href, location.origin);
+      const same = !view && u.pathname === '/';
+      saveY();
+      if (u.pathname + u.hash !== here() + location.hash) history.pushState({}, '', BASE + u.pathname + u.hash);
+      if (about) setTopic(about);
+      if (same){ if (!toHash(u.hash, true)) window.scrollTo({top:0, behavior:'smooth'}); return; }
+      setLoc({path:u.pathname, hash:u.hash});
+    }
+    useEffect(function(){
+      history.scrollRestoration = 'manual';
+      function pop(e){ setLoc({path:here(), hash:location.hash, y:e.state && e.state.y}); }
+      window.addEventListener('popstate', pop);
+      window.addEventListener('pagehide', saveY);
+      return function(){ window.removeEventListener('popstate', pop); window.removeEventListener('pagehide', saveY); };
+    }, []);
+    useLayoutEffect(function(){
+      document.title = view ? view.title : HOME_TITLE;
+      if (typeof loc.y === 'number') jumpTo(loc.y);
+      else if (!toHash(loc.hash)) jumpTo(0);
+    }, [loc]);
+
+    let body;
+    if (view && view.type === 'room') body = h(RoomPage, {i:view.i, topic:view.topic, go:go});
+    else if (view && view.type === 'try') body = h(TryPage, {key:view.path, item:TRY[view.i], go:go});
+    else if (view && view.type === 'people') body = h(PeoplePage, {go:go});
+    else if (view && view.type === 'cases') body = h(CasesPage, {go:go});
+    else if (view && view.type === 'rutina') body = h(RoutinePage, {go:go});
+    else if (view && view.type === 'site') body = h(SitePage, {go:go});
+    else if (view && view.type === 'razbor') body = h(Razbor, {go:go});
+    else if (view) body = h(ProfPage, {item:view, go:go});
+    else body = h(Fragment, null,
+      h(Stage, {go:go}), h(Try, {go:go}), h(Levels, {go:go}), h(Start, {go:go}), h(Work, {go:go}), h(People, {go:go}), h(Rooms, {go:go}), h(Band),
+      h(Professions, {go:go}), h(Formats), h(Efir),
+      h(Band, {src:'/angar-site/img/front.jpg', label:'Приезжай', title:'Дверь открыта каждый будний день'}),
+      h(Lead, {topic:topic, key:topic}));
+
+    return h(Fragment, null,
+      h(Nav, {go:go}),
+      h(Music),
+      body,
+      h('footer', null,
+        h('div', {className:'wrap foot'},
+          h('div', null, 'ANGAR · Казань · черновик сайта'),
+          h('div', null, 'Адрес: ' + (SITE.address || 'уточняется')),
+          h('div', null, 'Телефон: ' + (SITE.phone || 'уточняется')),
+          h('div', null, 'Владелец сайта: ' + (SITE.owner || 'уточняется')),
+          h('a', {href:'/angar-site/politika/'}, 'Политика обработки данных')
+        )
+      )
+    );
+  }
+
+  try {
+    if (ReactDOM.createRoot) ReactDOM.createRoot(root).render(h(App));
+    else ReactDOM.render(h(App), root);
+  } catch (err) {
+    fail('Не удалось собрать страницу: ' + (err && err.message ? err.message : err));
+  }
+})();
+

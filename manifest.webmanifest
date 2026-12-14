@@ -1,0 +1,22 @@
+{
+ "name": "Ангар",
+ "short_name": "Ангар",
+ "lang": "ru",
+ "start_url": "/angar-site/?from=ekran",
+ "scope": "/angar-site/",
+ "display": "standalone",
+ "background_color": "#141109",
+ "theme_color": "#141109",
+ "icons": [
+  {
+   "src": "/angar-site/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "/angar-site/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}
