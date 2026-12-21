@@ -235,7 +235,7 @@
 
   function Nav(props){
     const [open, setOpen] = useState(false);
-    const items = [['/#zadachi','Задачи'],['/#try','С чего начать'],['/#put','Как работаем'],['/#primery','Клиенты'],['/lyudi/','Люди'],['/keysy/','Кейсы'],['/#rooms','Кабинеты'],['/#prof','Кому это нужно'],['/#efir','Эфиры'],['/#soobshchestvo','Сообщество'],['/razbor/','Разбор бизнеса'],['/vstupit/','Вступить · как войти']];
+    const items = [['/#zadachi','Задачи'],['/#try','С чего начать'],['/#put','Как работаем'],['/keysy/','Клиенты · кейсы · люди'],['/#rooms','Кабинеты'],['/#prof','Кому это нужно'],['/#efir','Эфиры'],['/#soobshchestvo','Сообщество'],['/razbor/','Разбор бизнеса'],['/vstupit/','Вступить · как войти']];
     function shut(){ setOpen(false); }
     const go = props.go;
     return h('nav', {className:'nav'},
@@ -571,9 +571,9 @@
     return list;
   }
   function ListPage(props){
-    const l = props.list;
-    return h('div', {className:'page'}, h('div', {className:'wrap'},
-      h('h1', null, props.title), h('p', {className:'sub'}, props.text), props.top || null,
+    const l = props.list, emb = props.embedded;
+    return h('div', {className:emb ? 'hub-part' : 'page'}, h('div', {className:emb ? '' : 'wrap'},
+      h(emb ? 'h2' : 'h1', null, props.title), h('p', {className:'sub'}, props.text), props.top || null,
       l === null ? h('p', {className:'dim', role:'status'}, 'Загружаем…')
         : l === false ? h('p', {className:'dim', role:'status'}, 'Не получилось загрузить. Обнови страницу.')
         : l.length ? props.children : h('div', {className:'step2'}, h('div', null, h('h3', null, props.empty), h('p', {className:'dim'}, props.emptyText)),
@@ -585,7 +585,7 @@
     const all = useList('/angar-site/api/residents'), [dir, setDir] = useState('');
     const d = DIRECTIONS.find(function(x){ return x.name === dir; });
     const list = all && d ? all.filter(function(r){ return r.skills.some(function(s){ return d.skills.indexOf(s) >= 0; }); }) : all;
-    return h(ListPage, {list:list, go:props.go, title:'Люди Ангара', text:'Снимают видео, пишут музыку, рисуют, проектируют дома, собирают сайты и ботов. Здесь только те, чью работу мы видели сами.',
+    return h(ListPage, {embedded:props.embedded, list:list, go:props.go, title:'Люди Ангара', text:'Снимают видео, пишут музыку, рисуют, проектируют дома, собирают сайты и ботов. Здесь только те, чью работу мы видели сами.',
       top:h('div', {className:'opts', role:'group', 'aria-label':'Направление', style:{marginBottom:'34px'}}, [''].concat(DIRECTIONS.map(function(x){ return x.name; })).map(function(n){
         return h('button', {type:'button', className:'opt', key:n, 'aria-pressed':dir === n, onClick:function(){ setDir(n); }}, n || 'Все'); })),
       empty:d ? 'Здесь пока никого' : 'Собираем первую команду',
@@ -603,9 +603,22 @@
           h(Link, {className:'btn ghost', href:'/#zayavka', go:props.go, topic:'Хочу поработать с человеком: ' + r.name}, 'Обсудить задачу'));
       })));
   }
+  /* Клиенты, кейсы и люди — одна страница с вкладками */
+  const HUB = [['klienty','Наши клиенты'],['keysy','Истории клиентов'],['lyudi','Люди Ангара']];
+  function HubPage(props){
+    const first = (location.hash || '').slice(1), [tab, setTab] = useState(HUB.some(function(x){ return x[0] === first; }) ? first : props.start || 'klienty');
+    const pick = function(t){ setTab(t); history.replaceState(null, '', '#' + t); };
+    return h('div', {className:'page hub'}, h('div', {className:'wrap'},
+      h('h1', null, 'Клиенты, кейсы и люди'),
+      h('p', {className:'sub'}, 'Что уже работает у наших клиентов, их истории и люди, которые это делают.'),
+      h('div', {className:'opts', role:'tablist', 'aria-label':'Раздел', style:{marginBottom:'30px'}}, HUB.map(function(x){
+        return h('button', {type:'button', role:'tab', className:'opt', key:x[0], 'aria-selected':tab === x[0], 'aria-pressed':tab === x[0], onClick:function(){ pick(x[0]); }}, x[1]); }))),
+      tab === 'klienty' ? h(Examples, {go:props.go, embedded:true})
+        : h('div', {className:'wrap'}, tab === 'keysy' ? h(CasesPage, {go:props.go, embedded:true}) : h(PeoplePage, {go:props.go, embedded:true})));
+  }
   function CasesPage(props){
     const list = useList('/angar-site/api/cases');
-    return h(ListPage, {list:list, go:props.go, title:'Что было и что стало', text:'Задачи настоящих людей. Показываем только с их согласия.',
+    return h(ListPage, {embedded:props.embedded, list:list, go:props.go, title:'Что было и что стало', text:'Задачи настоящих людей. Показываем только с их согласия.',
       empty:'Снимаем первые истории', emptyText:'Скоро покажем задачи первых клиентов: что было, что сделали и что изменилось. Твоя может стать одной из них.', topic:'Хочу стать кейсом Ангара', btn:'Рассказать о задаче'},
       list && list.map(function(c, i){
         return h('article', {className:'case', key:i},
@@ -1108,7 +1121,7 @@
 
   function Examples(props){
     const [open, setOpen] = useState(-1);
-    return h('section', {className:'section', id:'primery'}, h('div', {className:'wrap'},
+    return h('section', {className:'section', id:props.embedded ? 'klienty-spisok' : 'primery', style:props.embedded ? {paddingTop:0} : null}, h('div', {className:'wrap'},
       SectionHead('Наши клиенты', 'Что уже работает у наших клиентов', 'Производство, услуги, торговля, обучение. Каждое решение можно повторить и адаптировать под ваш бизнес.'),
       h('div', {className:'cases2'}, EXAMPLES.map(function(x, i){
         const on = open === i;
@@ -1282,8 +1295,8 @@
     let body;
     if (view && view.type === 'room') body = h(RoomPage, {i:view.i, topic:view.topic, go:go});
     else if (view && view.type === 'try') body = h(TryPage, {key:view.path, item:TRY[view.i], go:go});
-    else if (view && view.type === 'people') body = h(PeoplePage, {go:go});
-    else if (view && view.type === 'cases') body = h(CasesPage, {go:go});
+    else if (view && view.type === 'people') body = h(HubPage, {go:go, start:'lyudi'});
+    else if (view && view.type === 'cases') body = h(HubPage, {go:go, start:'klienty'});
     else if (view && view.type === 'team') body = h(TeamPage, {go:go});
     else if (view && view.type === 'rutina') body = h(RoutinePage, {go:go});
     else if (view && view.type === 'site') body = h(SitePage, {go:go});
