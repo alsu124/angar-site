@@ -235,7 +235,7 @@
 
   function Nav(props){
     const [open, setOpen] = useState(false);
-    const items = [['/#zadachi','Задачи'],['/#try','С чего начать'],['/#put','Как работаем'],['/#primery','Клиенты'],['/lyudi/','Люди'],['/keysy/','Кейсы'],['/#rooms','Кабинеты'],['/#prof','Кому это нужно'],['/#formats','Как войти'],['/#efir','Эфиры'],['/#soobshchestvo','Сообщество'],['/razbor/','Разбор бизнеса'],['/vstupit/','Вступить']];
+    const items = [['/#zadachi','Задачи'],['/#try','С чего начать'],['/#put','Как работаем'],['/#primery','Клиенты'],['/lyudi/','Люди'],['/keysy/','Кейсы'],['/#rooms','Кабинеты'],['/#prof','Кому это нужно'],['/#efir','Эфиры'],['/#soobshchestvo','Сообщество'],['/razbor/','Разбор бизнеса'],['/vstupit/','Вступить · как войти']];
     function shut(){ setOpen(false); }
     const go = props.go;
     return h('nav', {className:'nav'},
@@ -512,7 +512,7 @@
     );
   }
 
-  function Formats(){
+  function Formats(props){
     return h('section', {className:'section', id:'formats'},
       h('div', {className:'wrap'},
         SectionHead('Как войти', 'Четыре двери в ангар',
@@ -525,6 +525,7 @@
               h('ul', null, f[3].map(function(li){ return h('li', {key:li}, li); })));
           })
         ),
+        h('div', {className:'pair', style:{marginTop:'26px'}}, h(Link, {className:'btn', href:'/vstupit/', go:props.go}, 'Выбрать дверь и вступить')),
         h('p', {className:'draft'}, 'Цифры черновые — поставим финальные, когда посчитаем аренду и загрузку зала.')
       )
     );
@@ -979,6 +980,7 @@
           h(Link, {className:'btn' + (x.hot ? '' : ' ghost'), href:'/#zayavka', go:props.go, topic:x.name}, x.cta));
       })),
       h('p', {className:'draft'}, 'Цены — ориентиры. Точную стоимость называем после диагностики.'),
+      h('p', {style:{marginTop:'14px'}}, 'Хотите сначала разобраться сами? ', h(Link, {href:'/chek-list/', go:props.go}, 'Пройдите чек-лист автоматизации'), ' — 5 минут, и видно, с чего начать.'),
       h('details', {className:'method'},
         h('summary', null, 'Как проходит внедрение'),
         h('ol', null, METHOD.map(function(m){ return h('li', {key:m[0]}, h('b', null, m[0]), h('span', {className:'dim'}, m[1])); })))));
@@ -1007,6 +1009,84 @@
       h('div', {className:'pair', style:{marginTop:'26px'}},
         h(Link, {className:'btn', href:'/#zayavka', go:props.go, topic:'Завтрак в Ангаре'}, 'Записаться на завтрак')),
       h('p', {className:'draft'}, 'Дату и место ближайшего завтрака пришлём после записи. Встречи снимаем только с согласия участников.')));
+  }
+
+  /* ---- чек-лист автоматизации: что есть сейчас и что отдать ИИ первым ---- */
+  function CheckPage(props){
+    const [biz, setBiz] = useState(''), [size, setSize] = useState(CHECK_SIZES[1]);
+    const [tools, setTools] = useState([]);
+    const [st, setSt] = useState({}), [tm, setTm] = useState({});
+    const [done, setDone] = useState(false);
+    const res = useRef(null);
+    const flip = function(x){ setTools(tools.indexOf(x) >= 0 ? tools.filter(function(y){ return y !== x; }) : tools.concat(x)); };
+    const set = function(obj, fn, id, v){ const o = Object.assign({}, obj); o[id] = v; fn(o); };
+    const needTime = function(id){ const s = CHECK_STATES.find(function(x){ return x.name === st[id]; }); return s && s.gap > 0; };
+    const answered = CHECK_AREAS.filter(function(a){ return st[a.id] && (!needTime(a.id) || tm[a.id]); }).length;
+
+    const rows = CHECK_AREAS.map(function(a){
+      const s = CHECK_STATES.find(function(x){ return x.name === st[a.id]; });
+      const t = CHECK_TIME.find(function(x){ return x.name === tm[a.id]; });
+      return {a:a, gap:s ? s.gap : -1, score:s && s.gap > 0 && t ? s.gap * t.w : 0, hours:s && s.gap > 0 && t ? t.hours : 0, state:st[a.id] || ''};
+    });
+    const used = rows.filter(function(r){ return r.gap >= 0; });
+    const level = used.length ? Math.round(used.reduce(function(n, r){ return n + (3 - r.gap); }, 0) / (3 * used.length) * 100) : 0;
+    const hours = rows.reduce(function(n, r){ return n + r.hours; }, 0);
+    const first = rows.filter(function(r){ return r.score >= 6; }).sort(function(x, y){ return y.score - x.score; });
+    const next = rows.filter(function(r){ return r.score >= 2 && r.score < 6; }).sort(function(x, y){ return y.score - x.score; });
+    const fine = rows.filter(function(r){ return r.gap >= 0 && r.score < 2; });
+    const top = first.length ? first : next.slice(0, 3);
+
+    function show(){ setDone(true); setTimeout(function(){ if (res.current) res.current.scrollIntoView({behavior:'smooth'}); }, 50); }
+    const sum = ['Чек-лист автоматизации', 'Бизнес: ' + (biz || 'не указан') + ', ' + size, 'Уже есть: ' + (tools.join(', ') || 'ничего не отмечено'),
+      'Уровень автоматизации: ' + level + '%, вручную около ' + Math.round(hours) + ' ч в неделю',
+      'В первую очередь: ' + (top.map(function(r){ return r.a.name; }).join(', ') || '—'),
+      'Потом: ' + (next.filter(function(r){ return top.indexOf(r) < 0; }).map(function(r){ return r.a.name; }).join(', ') || '—')].join('\n');
+
+    const chips = function(list, val, on, label){
+      return h('div', {className:'opts', role:'group', 'aria-label':label}, list.map(function(x){
+        return h('button', {type:'button', className:'opt', key:x.name, 'aria-pressed':val === x.name, onClick:function(){ on(x.name); setDone(false); }}, x.name); }));
+    };
+    const block = function(title, list, note){
+      return list.length ? h('section', {className:'plan'}, h('h2', null, title), note ? h('p', {className:'dim'}, note) : null,
+        h('div', {className:'formats'}, list.map(function(r){
+          return h('div', {className:'fmt', key:r.a.id}, h('h3', null, r.a.name), h('p', {className:'dim'}, 'Сейчас: ' + r.state.toLowerCase() + (r.hours ? ', около ' + r.hours + ' ч в неделю' : '')),
+            r.gap > 0 ? h('p', null, r.a.fix) : null); }))) : null;
+    };
+
+    return h('div', {className:'page check'}, h('div', {className:'wrap'},
+      h('h1', null, 'Чек-лист автоматизации бизнеса'),
+      h('p', {className:'sub'}, 'Отметьте, как сейчас устроены участки вашего дела. За 5 минут получите карту: что отдать ИИ в первую очередь, что потом и что уже работает хорошо.'),
+      h('section', {className:'plan'}, h('h2', null, '1. О бизнесе'),
+        h('div', {className:'jgrid'},
+          h('div', {className:'field'}, h('label', {htmlFor:'c-biz'}, 'Чем занимаетесь'), h('input', {id:'c-biz', value:biz, maxLength:120, placeholder:'Например, салон красоты или производство мебели', onChange:function(e){ setBiz(e.target.value); }})),
+          h('div', {className:'field'}, h('label', {htmlFor:'c-size'}, 'Сколько человек в команде'),
+            h('select', {id:'c-size', value:size, onChange:function(e){ setSize(e.target.value); }}, CHECK_SIZES.map(function(x){ return h('option', {key:x}, x); }))))),
+      h('section', {className:'plan'}, h('h2', null, '2. Что уже есть'),
+        h('div', {className:'opts', role:'group', 'aria-label':'Что уже есть'}, CHECK_TOOLS.map(function(x){
+          return h('button', {type:'button', className:'opt', key:x, 'aria-pressed':tools.indexOf(x) >= 0, onClick:function(){ flip(x); }}, x); }))),
+      h('section', {className:'plan'}, h('h2', null, '3. Как устроены участки'),
+        h('p', {className:'dim'}, 'Для каждого участка: как это делается сейчас и сколько времени уходит.'),
+        CHECK_AREAS.map(function(a, i){
+          return h('div', {className:'carea', key:a.id},
+            h('div', {className:'carea-h'}, h('b', null, (i + 1) + '. ' + a.name), h('span', {className:'dim'}, a.q)),
+            chips(CHECK_STATES, st[a.id], function(v){ set(st, setSt, a.id, v); }, a.name + ': как сейчас'),
+            needTime(a.id) ? chips(CHECK_TIME, tm[a.id], function(v){ set(tm, setTm, a.id, v); }, a.name + ': сколько времени') : null);
+        })),
+      h('div', {className:'pair noprint', style:{margin:'10px 0 30px', alignItems:'center'}},
+        h('button', {type:'button', className:'btn', disabled:!answered, onClick:show}, 'Показать результат'),
+        h('span', {className:'dim'}, 'Отмечено участков: ' + answered + ' из ' + CHECK_AREAS.length)),
+      done ? h('div', {ref:res, className:'check-res'},
+        h('h2', null, 'Ваша карта автоматизации'),
+        h('div', {className:'hero2-meta'},
+          h('div', null, h('b', null, level + '%'), ' уровень автоматизации'),
+          h('div', null, h('b', null, '≈' + Math.round(hours) + ' ч'), ' в неделю уходит на ручную работу'),
+          h('div', null, h('b', null, String(top.length)), ' ' + (top.length % 10 === 1 && top.length % 100 !== 11 ? 'участок' : [2,3,4].indexOf(top.length % 10) >= 0 && [12,13,14].indexOf(top.length % 100) < 0 ? 'участка' : 'участков') + ' — начать с них')),
+        block('В первую очередь', top, 'Здесь больше всего ручной работы: автоматизация быстрее всего вернёт время и деньги.'),
+        block('Можно позже', next.filter(function(r){ return top.indexOf(r) < 0; })),
+        block('Уже работает хорошо', fine),
+        h('div', {className:'pair noprint', style:{marginTop:'28px'}},
+          h(Link, {className:'btn', href:'/#zayavka', go:props.go, topic:sum}, 'Отправить и получить бесплатную диагностику'),
+          h('button', {type:'button', className:'btn ghost', onClick:function(){ window.print(); }}, 'Сохранить в PDF'))) : null));
   }
 
   function ProfsPage(props){
@@ -1051,7 +1131,8 @@
   }
 
   function Grow(props){
-    const items = [['/razbor/','Разбор бизнеса онлайн','Шесть вопросов о деле: что автоматизировать первым и сколько это стоит.'],
+    const items = [['/chek-list/','Чек-лист автоматизации','Отметьте, как устроены заявки, документы, учёт и отчёты, и узнайте, что отдать ИИ первым.'],
+      ['/razbor/','Разбор бизнеса онлайн','Шесть вопросов о деле: что автоматизировать первым и сколько это стоит.'],
       ['/rutina/','Калькулятор рутины','Сколько денег в месяц съедает ручная работа.'],
       ['/professii/','ИИ для вашей профессии','Фотограф, стилист, тренер, автосервис: что можно отдать ИИ в вашем деле.'],
       ['/vstupit/#ispolnitel','Стать исполнителем','Умеете делать ботов, сайты, видео или тексты — работайте над задачами наших клиентов.'],
@@ -1086,6 +1167,8 @@
     const [side, setSide] = useState(location.hash === '#ispolnitel' ? 'pro' : 'client');
     const [st, setSt] = useState('idle');
     const [pains, setPains] = useState([]), [can, setCan] = useState([]), [rules, setRules] = useState(false);
+    const [entry, setEntry] = useState('');
+    const DOOR_SIDE = {'Отучиться':'pro'};
     const flip = function(list, set, x){ set(list.indexOf(x) >= 0 ? list.filter(function(y){ return y !== x; }) : list.concat(x)); };
     const C = JOIN.client, P = JOIN.pro, pro = side === 'pro';
     function pick(name, list, label){
@@ -1099,8 +1182,8 @@
       const f = e.target.elements, v = function(k){ return f[k] ? f[k].value.trim() : ''; };
       if (pro && !can.length){ setSt('noskill'); return; }
       if (pro && !rules){ setSt('norules'); return; }
-      const lines = pro ? ['Хочу в команду как исполнитель', 'Умею: ' + can.join(', '), 'Уровень: ' + v('level'), 'Время: ' + v('hours'), 'Город: ' + (v('city') || 'не указан'), 'Работы: ' + (v('works') || 'не указаны'), 'О себе: ' + (v('about') || '—'), 'С правилами работы с клиентами согласен']
-        : ['Вступление в Ангар: компания', 'Компания и сфера: ' + v('biz'), 'Размер: ' + v('size'), 'Что болит: ' + (pains.join(', ') || 'не отмечено'), 'Чего хотим: ' + v('want'), 'Подробнее: ' + (v('more') || '—')];
+      const lines = (entry ? ['Как хочу войти: ' + entry] : []).concat(pro ? ['Хочу в команду как исполнитель', 'Умею: ' + can.join(', '), 'Уровень: ' + v('level'), 'Время: ' + v('hours'), 'Город: ' + (v('city') || 'не указан'), 'Работы: ' + (v('works') || 'не указаны'), 'О себе: ' + (v('about') || '—'), 'С правилами работы с клиентами согласен']
+        : ['Вступление в Ангар: компания', 'Компания и сфера: ' + v('biz'), 'Размер: ' + v('size'), 'Что болит: ' + (pains.join(', ') || 'не отмечено'), 'Чего хотим: ' + v('want'), 'Подробнее: ' + (v('more') || '—')]);
       const body = {name:v('name'), contact:v('contact'), who:pro ? 'Хочу учиться и работать в ИИ' : 'Свой бизнес — хочу внедрить ИИ',
         task:lines.join('\n'), company:v('company'), consent:f.consent.checked, source:source(), join:side, skills:can};
       setSt('busy');
@@ -1116,6 +1199,19 @@
     const perks = pro ? P.perks : C.perks;
     return h('div', {className:'page'}, h('div', {className:'wrap'},
       h('h1', null, 'Вступить в Ангар'),
+      h('p', {className:'label'}, 'Как войти: четыре двери'),
+      h('div', {className:'formats', style:{margin:'14px 0 40px'}}, FORMATS.map(function(f){
+        const on = entry === f[0];
+        return h('div', {className:'fmt' + (on || (!entry && f[4]) ? ' hot' : ''), key:f[0]},
+          h('h3', null, f[0]), h('div', {className:'price'}, f[1], h('small', null, f[2])),
+          h('ul', null, f[3].map(function(li){ return h('li', {key:li}, li); })),
+          h('button', {type:'button', className:'btn' + (on ? '' : ' ghost'), 'aria-pressed':on, onClick:function(){
+            setEntry(f[0]); const sd = DOOR_SIDE[f[0]] || 'client'; setSide(sd); setSt('idle');
+            history.replaceState(null, '', sd === 'pro' ? '#ispolnitel' : '#kompaniya');
+            const el = document.getElementById('anketa'); if (el) el.scrollIntoView({behavior:'smooth'}); }}, on ? 'Выбрано' : 'Выбрать'));
+      })),
+      h('p', {className:'draft', style:{margin:'-26px 0 40px'}}, 'Цифры черновые — поставим финальные, когда посчитаем аренду и загрузку зала.'),
+      h('div', {id:'anketa'}),
       h('p', {className:'sub'}, pro ? 'Работайте над задачами клиентов Ангара. Мы приводим заказы, вы делаете то, что умеете лучше всего.' : 'Расскажите о компании. Начнём с бесплатной диагностики: найдём, где теряются время и деньги.'),
       h('div', {className:'opts', role:'group', 'aria-label':'Кто вы', style:{marginBottom:'34px'}}, door('client', 'Я компания или предприниматель'), door('pro', 'Я исполнитель')),
       h('div', {className:'formats', style:{marginBottom:'40px'}}, perks.map(function(x){
@@ -1192,12 +1288,13 @@
     else if (view && view.type === 'site') body = h(SitePage, {go:go});
     else if (view && view.type === 'join') body = h(JoinPage, {go:go});
     else if (view && view.type === 'profs') body = h(ProfsPage, {go:go});
+    else if (view && view.type === 'check') body = h(CheckPage, {go:go});
     else if (view && view.type === 'razbor') body = h(Razbor, {go:go});
     else if (view) body = h(ProfPage, {item:view, go:go});
     else body = h(Fragment, null,
       h(Stage, {go:go}), h(Hero, {go:go}), h(Ladder, {go:go}), h(Examples, {go:go}),
       h(Tasks, {go:go}), h(Try, {go:go}), h(Levels, {go:go}), h(Start, {go:go}), h(Work, {go:go}), h(People, {go:go}), h(Rooms, {go:go}), h(Band),
-      h(Professions, {go:go}), h(Formats), h(Efir), h(Community, {go:go}), h(Breakfast, {go:go}), h(Grow, {go:go}),
+      h(Professions, {go:go}), h(Formats, {go:go}), h(Efir), h(Community, {go:go}), h(Breakfast, {go:go}), h(Grow, {go:go}),
       h(Band, {src:'/angar-site/img/front.jpg', label:'Приезжай', title:'Дверь открыта каждый будний день'}),
       h(Lead, {topic:topic, key:topic}));
 

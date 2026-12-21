@@ -384,3 +384,13 @@ blockquote{margin:24px 0 16px;font-family:var(--display);font-size:23px;line-hei
 }
 .menu{max-height:100vh;overflow-y:auto}
 @media(min-width:901px){.menu{padding-left:calc(50% - 300px);padding-right:calc(50% - 300px)}}
+.carea{padding:18px 0;border-bottom:1px solid rgba(234,225,210,.11);display:flex;flex-direction:column;gap:10px}
+.carea-h{display:flex;flex-direction:column;gap:2px}
+.carea .opts{gap:8px}
+.check-res{margin-top:10px;padding-top:30px;border-top:1px solid var(--amber)}
+.check-res .hero2-meta{margin:18px 0 10px}
+@media print{
+  .nav,.menu,.burger,.sound,footer,.noprint,.check .plan:not(.check-res .plan),.check .carea{display:none !important}
+  body,.page{background:#fff !important}
+  .check *{color:#111 !important;border-color:#ccc !important;background:transparent !important}
+}
