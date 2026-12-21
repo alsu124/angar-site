@@ -334,3 +334,53 @@ blockquote{margin:24px 0 16px;font-family:var(--display);font-size:23px;line-hei
 .doors{margin-top:34px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))} .sgroups{display:grid;gap:16px} .sgroups p{margin:0 0 8px} .sgroups .opt{font-size:14.5px;padding:8px 13px;min-height:44px}
 .roster{list-style:none;margin:0;padding:0!important;display:block!important;font-size:16px!important} .roster li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px;padding:12px 0;border-top:1px solid var(--line)} .roster b{font-weight:500;color:var(--sand)}
 .fit1{display:grid;gap:4px;padding:12px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.45} .fit1 b{font-weight:500;font-size:16.5px} .fit1 span:nth-child(2){color:var(--amber)} .maker details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--amber)} .maker details .sgroups{margin-top:12px}
+
+/* главный продукт */
+.hero2{padding:170px 0 110px;background:radial-gradient(ellipse at 80% 0%,rgba(224,162,87,.13),transparent 60%),var(--ink)}
+.hero2 h1,.hero2 .h1like{font-size:clamp(34px,5.2vw,68px);line-height:1.04;font-weight:300;max-width:18ch;margin:18px 0 22px}
+.lede2{max-width:52ch;font-size:clamp(15px,1.4vw,18px);font-weight:300;color:var(--sand-dim);margin:0 0 30px}
+.hero2 .pair{display:flex;flex-wrap:wrap;gap:12px}
+.hero2-meta{display:flex;flex-wrap:wrap;gap:14px 44px;margin-top:54px;font-size:13px;color:var(--sand-dim)}
+.hero2-meta b{display:block;font-family:var(--display);font-size:30px;font-weight:400;color:var(--amber)}
+.ladder .fmt .btn{margin-top:auto;align-self:flex-start}
+.cases2{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.case2{background:var(--ink-2);padding:28px 24px;display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--line);font-size:14px;font-weight:300}
+.case2 h3{font-size:23px}
+.case2 b{font-weight:600;color:var(--sand)}
+.case2.on{border-top-color:var(--amber)}
+.case2-foot{margin-top:auto;padding-top:10px;display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:13px}
+.case2-foot a{color:var(--amber)}
+.more{background:none;border:1px solid var(--line);color:var(--sand);padding:8px 14px;font-size:12px;cursor:pointer}
+.more:hover{border-color:var(--amber-lo)}
+.grow2{gap:10px}
+.grow2:hover{background:var(--ink-3)}
+.grow2 .label{margin-top:auto;color:var(--amber)}
+.reviews{margin-top:64px}
+.reviews>h3{font-size:28px;font-weight:300;margin-bottom:24px}
+.review blockquote{margin:0;font-family:var(--display);font-size:21px;line-height:1.35;color:var(--sand)}
+.joinform{max-width:860px;display:flex;flex-direction:column;gap:16px}
+.joinform .label{margin-top:10px}
+.jgrid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:700px){.jgrid{grid-template-columns:1fr}}
+.joinform .btn{align-self:flex-start;margin-top:6px}
+.rules{background:var(--ink-2);border-top:1px solid var(--amber);padding:22px 24px;display:flex;flex-direction:column;gap:12px}
+.rules ul{margin:0;padding-left:18px;color:var(--sand-dim);font-size:13.5px;font-weight:300;display:flex;flex-direction:column;gap:8px}
+.method{margin-top:34px;border-top:1px solid var(--line,rgba(255,255,255,.12));padding-top:18px}
+.method summary{cursor:pointer;font-size:17px;font-weight:500;list-style:none;display:flex;align-items:center;gap:10px}
+.method summary::-webkit-details-marker{display:none}
+.method summary::before{content:'+';color:var(--amber);font-size:20px;width:16px}
+.method[open] summary::before{content:'−'}
+.method ol{margin:22px 0 0;padding-left:22px;display:flex;flex-direction:column;gap:14px;max-width:760px}
+.method li b{display:block;margin-bottom:4px}
+.method li .dim{font-size:14px}
+.honest{margin-top:22px;max-width:760px;padding:16px 20px;background:var(--ink-2);border-left:2px solid var(--amber);font-size:14px;color:var(--sand-dim)}
+.kit li{margin-bottom:6px}
+/* пунктов в меню много: до 1500px — меню под кнопкой с полосками */
+@media(max-width:1500px){
+  .nav-links a:not(.btn){display:none}
+  .burger{display:flex;order:2;margin-left:auto;margin-right:16px}
+  .nav-links{order:3}
+  .menu{display:flex}
+}
+.menu{max-height:100vh;overflow-y:auto}
+@media(min-width:901px){.menu{padding-left:calc(50% - 300px);padding-right:calc(50% - 300px)}}

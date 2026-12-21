@@ -235,20 +235,20 @@
 
   function Nav(props){
     const [open, setOpen] = useState(false);
-    const items = [['/#zadachi','Задачи'],['/komanda/','Команда'],['/#try','С чего начать'],['/lyudi/','Люди'],['/keysy/','Кейсы'],['/#rooms','Кабинеты'],['/#prof','Кому это нужно'],['/#formats','Как войти'],['/#efir','Эфиры']];
+    const items = [['/#zadachi','Задачи'],['/#try','С чего начать'],['/#put','Как работаем'],['/#primery','Клиенты'],['/lyudi/','Люди'],['/keysy/','Кейсы'],['/#rooms','Кабинеты'],['/#prof','Кому это нужно'],['/#formats','Как войти'],['/#efir','Эфиры'],['/#soobshchestvo','Сообщество'],['/razbor/','Разбор бизнеса'],['/vstupit/','Вступить']];
     function shut(){ setOpen(false); }
     const go = props.go;
     return h('nav', {className:'nav'},
       h(Link, {className:'brand', href:'/', go:go, onClick:shut}, 'ANGAR'),
       h('div', {className:'nav-links'},
         items.map(function(it){ return h(Link, {key:it[0], href:it[0], go:go, onClick:shut}, it[1]); }),
-        h(Link, {className:'btn', href:'/#zayavka', go:go, onClick:shut}, 'Оставить заявку')
+        h(Link, {className:'btn', href:'/#zayavka', go:go, onClick:shut, topic:'Бесплатная экспресс-диагностика'}, 'Бесплатная диагностика')
       ),
       h('button', {className:'burger' + (open ? ' x' : ''), 'aria-label':'Меню', 'aria-expanded':open,
         onClick:function(){ setOpen(!open); }}, h('i'), h('i'), h('i')),
       h('div', {className:'menu' + (open ? ' on' : '')},
         items.map(function(it){ return h(Link, {key:it[0], href:it[0], go:go, onClick:shut}, it[1]); }),
-        h(Link, {className:'mbtn', href:'/#zayavka', go:go, onClick:shut}, 'Оставить заявку')
+        h(Link, {className:'mbtn', href:'/#zayavka', go:go, onClick:shut, topic:'Бесплатная экспресс-диагностика'}, 'Бесплатная диагностика')
       )
     );
   }
@@ -694,7 +694,7 @@
             : fast ? 'По твоим числам окупится меньше чем за месяц.' : 'По твоим числам окупится примерно за ' + (num(r.months[0]) === num(r.months[1]) ? num(r.months[0]) : num(r.months[0]) + '–' + num(r.months[1])) + ' мес.'),
           s.self ? h(Link, {className:'btn' + (weak ? '' : ' ghost'), href:selfHref(s.self), go:props.go}, 'Сделать самому бесплатно') : weak ? h(Link, {className:'btn', href:'/#try', go:props.go}, 'Бесплатные уроки') : null,
           h(Link, {className:'btn' + (weak ? ' ghost' : ''), href:'/#zayavka', go:props.go, topic:topic}, 'Отдать это машине')))),
-      h('p', {className:'draft', style:{marginTop:'28px'}}, 'Это прикидка, а не обещание: ' + WORK_HOURS + ' рабочих часа в месяц, без налогов и платы за сервисы. Цены решений черновые.'),
+      h('p', {className:'draft', style:{marginTop:'28px'}}, 'Расчёт на ' + WORK_HOURS + ' рабочих часа в месяц, без налогов и платы за сервисы.'),
       h('div', {className:'step2'}, h('div', null, h('h3', null, 'Таких дел несколько?'), h('p', {className:'dim'}, 'Ответь на шесть вопросов и получи варианты сразу для всего бизнеса.')),
         h(Link, {className:'btn ghost', href:'/razbor/', go:props.go}, 'Разобрать мой бизнес'))));
   }
@@ -803,7 +803,6 @@
     return h('section', {className:'section', id:'people'}, h('div', {className:'wrap'},
       SectionHead('Люди и заказы', 'Здесь учатся на настоящих задачах', 'Клиент приносит задачу, резидент её решает, куратор проверяет. Новые резиденты вырастают из учеников.'),
       h('div', null, steps.map(function(s){ return h('div', {className:'step', key:s[0]}, h('em', null, s[0]), h('div', null, h('b', null, s[1]), h('span', null, s[2]))); })),
-      h('p', {className:'draft'}, 'Заработок не обещаем: он зависит от навыков и числа заказов.'),
       h('p', {style:{marginTop:'24px'}}, h(Link, {className:'btn', href:'/#zayavka', go:props.go, topic:'Хочу стать резидентом'}, 'Хочу в резиденты'), ' ', h(Link, {className:'btn ghost', href:'/lyudi/', go:props.go}, 'Кто уже здесь'))));
   }
 
@@ -893,12 +892,15 @@
   function ProfPage(props){
     return h('div', {className:'page'},
       h('div', {className:'wrap'},
-        h(Link, {className:'back', href:'/#prof', go:props.go}, '← все профессии'),
+        h(Link, {className:'back', href:'/professii/', go:props.go}, '← все профессии'),
         h('p', {className:'label', style:{marginBottom:'14px'}}, props.item.cat),
         h('h1', null, props.item.name + ' и искусственный интеллект'),
         h('p', {className:'sub'}, props.item.desc + '. Ниже — что мы обычно делаем для этой сферы. На встрече уточним под твой случай.'),
         h('div', {className:'cols'},
           h('div', null,
+            KITS[props.item.name] ? h('div', {className:'blk'}, h('h3', null, 'Что можно сделать с ИИ'),
+              h('ul', {className:'kit'}, KITS[props.item.name].map(function(x){ return h('li', {key:x}, x); })),
+              h('p', {className:'dim'}, 'Отметьте для себя, что у вас уже есть, а чего не хватает, — на встрече начнём с этого.')) : null,
             h('div', {className:'blk'}, h('h3', null, 'С чего начинаем'),
               h('ul', null,
                 h('li', null, 'Разбираем твой обычный день и считаем, сколько часов уходит на переписку, запись и отчёты'),
@@ -909,12 +911,7 @@
                 h('li', null, 'Помощник, который отвечает клиентам и записывает, пока ты работаешь'),
                 h('li', null, 'Возврат тех, кто был у тебя однажды и пропал'),
                 h('li', null, 'Тексты, карточки и контент — без копирайтера на зарплате'),
-                h('li', null, 'Сайт или страницу, если их нет или за них стыдно'))),
-            h('div', {className:'blk'}, h('h3', null, 'Чего не обещаем'),
-              h('ul', null,
-                h('li', null, 'Что заявки польются сами по себе — работать всё равно придётся'),
-                h('li', null, 'Что машина заменит тебя: она заменит рутину вокруг тебя'),
-                h('li', null, 'Что сработает всё сразу — начинаем с одного, потом расширяем')))
+                h('li', null, 'Сайт или страницу, если их нет или за них стыдно')))
           ),
           h('div', {className:'side'},
             h('div', {className:'row'}, h('span', null, 'Первый разговор'), h('span', null, 'бесплатно, 1 час')),
@@ -954,6 +951,210 @@
   }
   function saveY(){ history.replaceState(Object.assign({}, history.state, {y:window.scrollY}), ''); }
 
+
+  /* ---- главный продукт: разбор → аудит → внедрение → сопровождение ---- */
+  function Hero(props){
+    return h('header', {className:'hero2'}, h('div', {className:'wrap'},
+      h('p', {className:'label'}, 'Казань · внедрение ИИ в бизнес'),
+      h('h2', {className:'h1like'}, 'Находим, где бизнес теряет время и деньги, и ставим туда ИИ'),
+      h('p', {className:'lede2'}, 'Разбираем процессы компании, внедряем агентов и автоматизацию и остаёмся рядом после запуска. Или учим вашу команду делать это самой — на ваших же задачах.'),
+      h('div', {className:'pair'},
+        h(Link, {className:'btn', href:'/#zayavka', go:props.go, topic:'Бесплатная экспресс-диагностика'}, 'Бесплатная диагностика'),
+        h(Link, {className:'btn ghost', href:'/#primery', go:props.go}, 'Наши клиенты')),
+      h('div', {className:'hero2-meta'},
+        h('div', null, h('b', null, '25+'), ' проектов внедрено'),
+        h('div', null, h('b', null, '0 ₽'), ' первая диагностика'),
+        h('div', null, h('b', null, '1С, CRM, Telegram'), ' связываем с тем, что уже есть'))));
+  }
+
+  function Ladder(props){
+    return h('section', {className:'section', id:'put'}, h('div', {className:'wrap'},
+      SectionHead('Как мы работаем', 'Четыре шага от разговора до результата', 'Начинаем бесплатно. Платите, только когда видно, что именно получите и сколько это сэкономит.'),
+      h('div', {className:'formats ladder'}, LADDER.map(function(x){
+        return h('div', {className:'fmt' + (x.hot ? ' hot' : ''), key:x.n},
+          h('p', {className:'label'}, 'Шаг ' + x.n),
+          h('h3', null, x.name),
+          h('div', {className:'price'}, x.price, h('small', null, x.note)),
+          h('ul', null, x.list.map(function(li){ return h('li', {key:li}, li); })),
+          h(Link, {className:'btn' + (x.hot ? '' : ' ghost'), href:'/#zayavka', go:props.go, topic:x.name}, x.cta));
+      })),
+      h('p', {className:'draft'}, 'Цены — ориентиры. Точную стоимость называем после диагностики.'),
+      h('details', {className:'method'},
+        h('summary', null, 'Как проходит внедрение'),
+        h('ol', null, METHOD.map(function(m){ return h('li', {key:m[0]}, h('b', null, m[0]), h('span', {className:'dim'}, m[1])); })))));
+  }
+
+  function Community(props){
+    const cards = [['Решения участников','Делимся связками и агентами, которые уже работают у других бизнесов. Берёте похожее и делаете своё.'],
+      ['Разборы задач','Приносите свою задачу — участники и команда Ангара подскажут, с чего начать.'],
+      ['Встречи','Завтраки в Казани и онлайн-созвоны для тех, кто в других городах.'],
+      ['Исполнители рядом','Не хотите делать сами — здесь же найдёте исполнителя, которого мы проверили.']];
+    return h('section', {className:'section', id:'soobshchestvo'}, h('div', {className:'wrap'},
+      SectionHead('Сообщество', 'Развивайте свой бизнес с ИИ вместе с другими', 'Сообщество собственников и специалистов, которые внедряют искусственный интеллект в своё дело. Учимся на реальных задачах друг друга.'),
+      h('div', {className:'formats'}, cards.map(function(c){ return h('div', {className:'fmt', key:c[0]}, h('h3', null, c[0]), h('p', {className:'dim'}, c[1])); })),
+      h('div', {className:'pair', style:{marginTop:'26px'}},
+        h(Link, {className:'btn', href:'/#zayavka', go:props.go, topic:'Хочу в сообщество Ангара'}, 'Вступить в сообщество')),
+      h('p', {className:'draft'}, 'Ссылку на чат сообщества пришлём после заявки.')));
+  }
+
+  function Breakfast(props){
+    const cards = [['Формат','Час-полтора утром в кафе в Казани, 5–15 человек. Приходите со своей задачей.'],
+      ['Что будет','Разбираем 2–3 задачи участников и показываем решение прямо за столом.'],
+      ['Кому','Собственникам, специалистам и тем, кто хочет работать с ИИ.']];
+    return h('section', {className:'section', id:'zavtrak'}, h('div', {className:'wrap'},
+      SectionHead('Завтраки в Ангаре', 'Приходите поговорить вживую', 'Каждую неделю собираемся за завтраком и разбираем задачи участников. Бесплатно, нужно только записаться.'),
+      h('div', {className:'formats'}, cards.map(function(c){ return h('div', {className:'fmt', key:c[0]}, h('h3', null, c[0]), h('p', {className:'dim'}, c[1])); })),
+      h('div', {className:'pair', style:{marginTop:'26px'}},
+        h(Link, {className:'btn', href:'/#zayavka', go:props.go, topic:'Завтрак в Ангаре'}, 'Записаться на завтрак')),
+      h('p', {className:'draft'}, 'Дату и место ближайшего завтрака пришлём после записи. Встречи снимаем только с согласия участников.')));
+  }
+
+  function ProfsPage(props){
+    const kits = Object.keys(KITS);
+    const cats = Object.keys(DATA);
+    const card = function(name, text){ return h(Link, {className:'prof', key:name, href:'/professii/' + slug(name) + '/', go:props.go}, h('b', null, name), h('span', null, text)); };
+    const find = function(name){ for (const k of cats) for (const p of DATA[k]) if (p[0] === name) return p[1]; return ''; };
+    return h('div', {className:'page'}, h('div', {className:'wrap'},
+      h('h1', null, 'ИИ для вашей профессии'),
+      h('p', {className:'sub'}, 'Выберите своё дело и посмотрите, какие задачи можно отдать искусственному интеллекту. Нет вашей профессии — напишите в заявке, разберём ваш случай.'),
+      h('p', {className:'label'}, 'Готовые чек-листы'),
+      h('div', {className:'grid-prof', style:{marginBottom:'40px'}}, kits.map(function(n){ return card(n, find(n)); })),
+      cats.map(function(k){
+        return h('div', {key:k, style:{marginBottom:'28px'}}, h('p', {className:'label'}, k),
+          h('div', {className:'grid-prof'}, DATA[k].filter(function(p){ return !KITS[p[0]]; }).map(function(p){ return card(p[0], p[1]); })));
+      })));
+  }
+
+  function Examples(props){
+    const [open, setOpen] = useState(-1);
+    return h('section', {className:'section', id:'primery'}, h('div', {className:'wrap'},
+      SectionHead('Наши клиенты', 'Что уже работает у наших клиентов', 'Производство, услуги, торговля, обучение. Каждое решение можно повторить и адаптировать под ваш бизнес.'),
+      h('div', {className:'cases2'}, EXAMPLES.map(function(x, i){
+        const on = open === i;
+        return h('article', {className:'case2' + (on ? ' on' : ''), key:x.title},
+          h('p', {className:'label'}, x.area),
+          h('h3', null, x.title),
+          h('p', {className:'dim'}, h('b', null, 'Было. '), x.was),
+          on ? h('p', {className:'dim'}, h('b', null, 'Сделали. '), x.did) : null,
+          h('p', null, h('b', null, 'Стало. '), x.now),
+          h('div', {className:'case2-foot'},
+            h('button', {type:'button', className:'more', 'aria-expanded':on, onClick:function(){ setOpen(on ? -1 : i); }}, on ? 'Свернуть' : 'Что сделали'),
+            h(Link, {href:'/#zayavka', go:props.go, topic:'Хочу так же: ' + x.repeat}, 'Хочу так же →')));
+      })),
+      REVIEWS.length ? h('div', {className:'reviews'},
+        h('h3', null, 'Отзывы клиентов'),
+        h('div', {className:'cases2'}, REVIEWS.map(function(r, i){
+          return h('figure', {className:'case2 review', key:i},
+            h('blockquote', null, '«' + r.text + '»'),
+            h('figcaption', {className:'dim'}, r.who + (r.area ? ', ' + r.area.toLowerCase() : '')));
+        }))) : null));
+  }
+
+  function Grow(props){
+    const items = [['/razbor/','Разбор бизнеса онлайн','Шесть вопросов о деле: что автоматизировать первым и сколько это стоит.'],
+      ['/rutina/','Калькулятор рутины','Сколько денег в месяц съедает ручная работа.'],
+      ['/professii/','ИИ для вашей профессии','Фотограф, стилист, тренер, автосервис: что можно отдать ИИ в вашем деле.'],
+      ['/vstupit/#ispolnitel','Стать исполнителем','Умеете делать ботов, сайты, видео или тексты — работайте над задачами наших клиентов.'],
+      ['/vstupit/','Вступить в Ангар','Анкета для компаний: бесплатная диагностика и место в сообществе собственников.'],
+      ['/komanda/','Собрать команду','Проект, для которого нужно несколько человек.']];
+    return h('section', {className:'section', id:'esche'}, h('div', {className:'wrap'},
+      SectionHead('Ещё в Ангаре', 'Можно начать самому', 'Бесплатные инструменты и сообщество людей, которые внедряют ИИ.'),
+      h('div', {className:'formats'}, items.map(function(x){
+        return h(Link, {className:'fmt grow2', key:x[0], href:x[0], go:props.go}, h('h3', null, x[1]), h('p', {className:'dim'}, x[2]), h('span', {className:'label'}, 'Открыть →'));
+      }))));
+  }
+
+
+  /* ---- вступление в Ангар: компания или исполнитель ---- */
+  const JOIN = {
+    client:{
+      sizes:['Самозанятый или ИП', 'До 10 человек', '10–50 человек', '50–200 человек', 'Больше 200'],
+      pains:['Заявки теряются', 'Много ручной работы с документами', 'Отчёты и данные в 1С', 'Переписка с клиентами', 'Совещания без итогов', 'Продвижение и контент', 'Боимся утечки данных'],
+      wants:['Сделайте за нас под ключ', 'Научите нашу команду', 'Пока хочу разобраться'],
+      perks:[['Бесплатная диагностика','Первый разговор и экспресс-разбор ничего не стоят.'],['Один ответственный','Ведёт проект от начала до конца, остальные работают за ним.'],['Договор и гарантия','Отвечаем за результат. Если исполнитель заболел или ушёл, заменим его.'],['Сообщество','Собственники делятся решениями, которые уже работают у них.']]
+    },
+    pro:{
+      levels:['Учусь, хочу первые проекты', 'Есть 1–5 проектов', 'Работаю профессионально'],
+      hours:['До 10 часов в неделю', '10–20 часов', '20–40 часов', 'Полная занятость'],
+      perks:[['Заказы без поиска клиентов','Продажи и переговоры берёт на себя Ангар.'],['Оплата в срок','Деньги приходят от Ангара после приёмки, даже если клиент задерживает оплату.'],['Доля с повторов','Если ваше решение внедряют у других клиентов, вы получаете долю с каждого внедрения.'],['Рост','Рейтинг, уровни, обучение новым инструментам, путь до тьютора и партнёра.']],
+      quality:['Каждую работу перед сдачей проверяет агент-ревьюер: код, тексты, безопасность данных.', 'Затем её принимает ответственный за проект — только после этого она уходит клиенту.', 'Общение с клиентом, файлы и доступы — внутри Ангара. Так ничего не теряется, а спорные вопросы решаются быстро.', 'Оценки клиентов и результаты проверок влияют на ваш рейтинг и уровень.'],
+      rules:['Клиенты, которые пришли через Ангар, работают через Ангар: договор, оплата и гарантия идут через нас.', 'Доступы, код и агенты клиента хранятся в контуре Ангара или клиента, а не в личных аккаунтах.', 'Захотите работать с клиентом напрямую или перейти к нему в штат — это можно сделать официально, по договорённости с Ангаром.']
+    }
+  };
+
+  function JoinPage(props){
+    const [side, setSide] = useState(location.hash === '#ispolnitel' ? 'pro' : 'client');
+    const [st, setSt] = useState('idle');
+    const [pains, setPains] = useState([]), [can, setCan] = useState([]), [rules, setRules] = useState(false);
+    const flip = function(list, set, x){ set(list.indexOf(x) >= 0 ? list.filter(function(y){ return y !== x; }) : list.concat(x)); };
+    const C = JOIN.client, P = JOIN.pro, pro = side === 'pro';
+    function pick(name, list, label){
+      return h('div', {className:'field'}, h('label', {htmlFor:'j-' + name}, label),
+        h('select', {id:'j-' + name, name:name}, list.map(function(x){ return h('option', {key:x}, x); })));
+    }
+    function submit(e){
+      e.preventDefault();
+      if (st === 'busy') return;
+      if (!LEADS){ setSt('off'); return; }
+      const f = e.target.elements, v = function(k){ return f[k] ? f[k].value.trim() : ''; };
+      if (pro && !can.length){ setSt('noskill'); return; }
+      if (pro && !rules){ setSt('norules'); return; }
+      const lines = pro ? ['Хочу в команду как исполнитель', 'Умею: ' + can.join(', '), 'Уровень: ' + v('level'), 'Время: ' + v('hours'), 'Город: ' + (v('city') || 'не указан'), 'Работы: ' + (v('works') || 'не указаны'), 'О себе: ' + (v('about') || '—'), 'С правилами работы с клиентами согласен']
+        : ['Вступление в Ангар: компания', 'Компания и сфера: ' + v('biz'), 'Размер: ' + v('size'), 'Что болит: ' + (pains.join(', ') || 'не отмечено'), 'Чего хотим: ' + v('want'), 'Подробнее: ' + (v('more') || '—')];
+      const body = {name:v('name'), contact:v('contact'), who:pro ? 'Хочу учиться и работать в ИИ' : 'Свой бизнес — хочу внедрить ИИ',
+        task:lines.join('\n'), company:v('company'), consent:f.consent.checked, source:source(), join:side, skills:can};
+      setSt('busy');
+      fetch('/api/lead', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)})
+        .then(function(r){ if (!r.ok) throw new Error(r.status); setSt('ok'); e.target.reset(); setPains([]); setCan([]); setRules(false); })
+        .catch(function(){ setSt('err'); });
+    }
+    const NOTE = {idle:SITE.leadsOn ? '' : LEADS ? 'Тестовый режим: анкета сохранится на этом компьютере.' : 'Черновик сайта: приём анкет ещё не подключён.',
+      busy:'Отправляем…', ok:pro ? 'Анкета отправлена. Куратор посмотрит работы и напишет вам.' : 'Анкета отправлена. Свяжемся и договоримся о бесплатной диагностике.',
+      off:'Анкета не отправлена: приём ещё не подключён.', err:'Не получилось отправить. Попробуйте чуть позже.',
+      noskill:'Отметьте хотя бы один навык.', norules:'Подтвердите, что согласны с правилами работы с клиентами.'};
+    const door = function(v, t){ return h('button', {type:'button', className:'opt', 'aria-pressed':side === v, onClick:function(){ setSide(v); setSt('idle'); history.replaceState(null, '', v === 'pro' ? '#ispolnitel' : '#kompaniya'); }}, t); };
+    const perks = pro ? P.perks : C.perks;
+    return h('div', {className:'page'}, h('div', {className:'wrap'},
+      h('h1', null, 'Вступить в Ангар'),
+      h('p', {className:'sub'}, pro ? 'Работайте над задачами клиентов Ангара. Мы приводим заказы, вы делаете то, что умеете лучше всего.' : 'Расскажите о компании. Начнём с бесплатной диагностики: найдём, где теряются время и деньги.'),
+      h('div', {className:'opts', role:'group', 'aria-label':'Кто вы', style:{marginBottom:'34px'}}, door('client', 'Я компания или предприниматель'), door('pro', 'Я исполнитель')),
+      h('div', {className:'formats', style:{marginBottom:'40px'}}, perks.map(function(x){
+        return h('div', {className:'fmt', key:x[0]}, h('h3', null, x[0]), h('p', {className:'dim'}, x[1])); })),
+      pro ? h('div', {className:'rules', style:{marginBottom:'40px'}}, h('p', {className:'label'}, 'Как мы проверяем качество'),
+        h('ul', null, P.quality.map(function(r){ return h('li', {key:r}, r); }))) : null,
+      h('form', {className:'joinform', onSubmit:submit, key:side},
+        h('div', {className:'jgrid'},
+          h('div', {className:'field'}, h('label', {htmlFor:'j-name'}, 'Как вас зовут'), h('input', {id:'j-name', name:'name', required:true, maxLength:80, autoComplete:'name'})),
+          h('div', {className:'field'}, h('label', {htmlFor:'j-contact'}, 'Телефон или телеграм'), h('input', {id:'j-contact', name:'contact', required:true, minLength:4, maxLength:80, placeholder:'+7 … или @имя'}))),
+        pro ? h(Fragment, null,
+          h('p', {className:'label'}, 'Что вы умеете'),
+          h('div', {className:'sgroups'}, DIRECTIONS.map(function(d){
+            return h('div', {key:d.name, role:'group', 'aria-label':d.name}, h('p', {className:'dim'}, d.name), h('div', {className:'opts'}, d.skills.map(function(s){
+              return h('button', {type:'button', className:'opt', key:s, 'aria-pressed':can.indexOf(s) >= 0, onClick:function(){ flip(can, setCan, s); }}, s); }))); })),
+          h('div', {className:'jgrid'}, pick('level', P.levels, 'Опыт'), pick('hours', P.hours, 'Сколько времени готовы уделять')),
+          h('div', {className:'jgrid'},
+            h('div', {className:'field'}, h('label', {htmlFor:'j-city'}, 'Город'), h('input', {id:'j-city', name:'city', maxLength:60, placeholder:'Казань'})),
+            h('div', {className:'field'}, h('label', {htmlFor:'j-works'}, 'Ссылки на работы'), h('input', {id:'j-works', name:'works', maxLength:300, placeholder:'Портфолио, GitHub, Behance'}))),
+          h('div', {className:'field'}, h('label', {htmlFor:'j-about'}, 'Коротко о себе'), h('textarea', {id:'j-about', name:'about', rows:3, maxLength:400})),
+          h('div', {className:'rules'}, h('p', {className:'label'}, 'Правила работы с клиентами'),
+            h('ul', null, P.rules.map(function(r){ return h('li', {key:r}, r); })),
+            h('label', {className:'agree'}, h('input', {type:'checkbox', checked:rules, onChange:function(e){ setRules(e.target.checked); }}), h('span', null, 'Согласен с этими правилами'))))
+        : h(Fragment, null,
+          h('div', {className:'jgrid'},
+            h('div', {className:'field'}, h('label', {htmlFor:'j-biz'}, 'Компания и сфера'), h('input', {id:'j-biz', name:'biz', required:true, maxLength:120, placeholder:'Например, автосервис или производство мебели'})),
+            pick('size', C.sizes, 'Сколько человек в компании')),
+          h('p', {className:'label'}, 'Что хочется улучшить'),
+          h('div', {className:'opts', role:'group', 'aria-label':'Что хочется улучшить', style:{marginBottom:'18px'}}, C.pains.map(function(x){
+            return h('button', {type:'button', className:'opt', key:x, 'aria-pressed':pains.indexOf(x) >= 0, onClick:function(){ flip(pains, setPains, x); }}, x); })),
+          pick('want', C.wants, 'Как удобнее работать'),
+          h('div', {className:'field'}, h('label', {htmlFor:'j-more'}, 'Что ещё важно знать'), h('textarea', {id:'j-more', name:'more', rows:3, maxLength:600, placeholder:'Какие программы уже есть: 1С, CRM, таблицы'}))),
+        h('input', {className:'trap', name:'company', tabIndex:-1, autoComplete:'off', 'aria-hidden':true}),
+        h('label', {className:'agree'}, h('input', {type:'checkbox', name:'consent', required:true}),
+          h('span', null, 'Даю ', h('a', {href:'/angar-site/soglasie/', target:'_blank'}, 'согласие на обработку персональных данных'))),
+        h('button', {className:'btn', type:'submit', disabled:st === 'busy'}, pro ? 'Отправить анкету исполнителя' : 'Вступить и получить диагностику'),
+        h('p', {className:'note ' + st, role:'status'}, NOTE[st]))));
+  }
+
   function App(){
     const [loc, setLoc] = useState({path:here(), hash:location.hash, y:history.state && history.state.y});
     const [topic, setTopic] = useState('');
@@ -989,11 +1190,14 @@
     else if (view && view.type === 'team') body = h(TeamPage, {go:go});
     else if (view && view.type === 'rutina') body = h(RoutinePage, {go:go});
     else if (view && view.type === 'site') body = h(SitePage, {go:go});
+    else if (view && view.type === 'join') body = h(JoinPage, {go:go});
+    else if (view && view.type === 'profs') body = h(ProfsPage, {go:go});
     else if (view && view.type === 'razbor') body = h(Razbor, {go:go});
     else if (view) body = h(ProfPage, {item:view, go:go});
     else body = h(Fragment, null,
-      h(Stage, {go:go}), h(Tasks, {go:go}), h(Try, {go:go}), h(Levels, {go:go}), h(Start, {go:go}), h(Work, {go:go}), h(People, {go:go}), h(Rooms, {go:go}), h(Band),
-      h(Professions, {go:go}), h(Formats), h(Efir),
+      h(Stage, {go:go}), h(Hero, {go:go}), h(Ladder, {go:go}), h(Examples, {go:go}),
+      h(Tasks, {go:go}), h(Try, {go:go}), h(Levels, {go:go}), h(Start, {go:go}), h(Work, {go:go}), h(People, {go:go}), h(Rooms, {go:go}), h(Band),
+      h(Professions, {go:go}), h(Formats), h(Efir), h(Community, {go:go}), h(Breakfast, {go:go}), h(Grow, {go:go}),
       h(Band, {src:'/angar-site/img/front.jpg', label:'Приезжай', title:'Дверь открыта каждый будний день'}),
       h(Lead, {topic:topic, key:topic}));
 
