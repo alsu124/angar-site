@@ -52,7 +52,8 @@ button{font-family:var(--body)}
 }
 .p-mid{top:21vh}
 .p-cta{bottom:17vh}
-.p-cta a{pointer-events:auto}
+.p-cta a{pointer-events:none}
+.panel.on.p-cta a{pointer-events:auto}
 .title{font-family:var(--body);font-weight:700;font-size:clamp(40px,6.6vw,92px);line-height:1;
   letter-spacing:.3em;margin:0 0 20px;padding-left:.3em;text-shadow:0 4px 40px rgba(0,0,0,.5)}
 .lede{max-width:36ch;font-size:clamp(14.5px,1.35vw,17px);font-weight:300;

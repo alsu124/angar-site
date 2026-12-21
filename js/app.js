@@ -947,7 +947,8 @@
   function jumpTo(y){ window.scrollTo({top:y, behavior:'instant'}); }
   function toHash(hash, smoothly){
     const el = hash && document.getElementById(hash.slice(1));
-    if (el) el.scrollIntoView({behavior: smoothly ? 'smooth' : 'instant'});
+    // далёкие блоки — сразу, без плавной прокрутки: через длинный первый экран с видео она обрывается
+    if (el) el.scrollIntoView({behavior: smoothly && Math.abs(el.getBoundingClientRect().top) < 2500 ? 'smooth' : 'instant'});
     return !!el;
   }
   function saveY(){ history.replaceState(Object.assign({}, history.state, {y:window.scrollY}), ''); }
@@ -979,7 +980,7 @@
           h('ul', null, x.list.map(function(li){ return h('li', {key:li}, li); })),
           h(Link, {className:'btn' + (x.hot ? '' : ' ghost'), href:'/#zayavka', go:props.go, topic:x.name}, x.cta));
       })),
-      h('p', {className:'draft'}, 'Цены — ориентиры. Точную стоимость называем после диагностики.'),
+      h('p', {className:'draft'}, 'Цены — ориентиры. Точную стоимость называем после диагностики. Условия работы — в ', h('a', {href:'/angar-site/oferta/', target:'_blank'}, 'оферте'), '.'),
       h('p', {style:{marginTop:'14px'}}, 'Хотите сначала разобраться сами? ', h(Link, {href:'/chek-list/', go:props.go}, 'Пройдите чек-лист автоматизации'), ' — 5 минут, и видно, с чего начать.'),
       h('details', {className:'method'},
         h('summary', null, 'Как проходит внедрение'),
@@ -1308,7 +1309,8 @@
           h('div', null, 'Адрес: ' + (SITE.address || 'уточняется')),
           h('div', null, 'Телефон: ' + (SITE.phone || 'уточняется')),
           h('div', null, 'Владелец сайта: ' + (SITE.owner || 'уточняется')),
-          h('a', {href:'/angar-site/politika/'}, 'Политика обработки данных')
+          h('a', {href:'/angar-site/politika/'}, 'Политика обработки данных'), ' · ',
+          h('a', {href:'/angar-site/oferta/'}, 'Оферта')
         )
       )
     );
