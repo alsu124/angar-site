@@ -426,4 +426,4 @@ const PAGES = ROOMS.map(function(r, i){
   desc:'Шесть простых вопросов о твоём деле. В конце — варианты решений, примерная цена и сроки.'}]);
 const HOME_TITLE = 'Ангар — внедрение ИИ в бизнес, Казань';
 
-if (typeof module !== 'undefined') module.exports = {PAGES, HOME_TITLE, SITE};
+if (typeof module !== 'undefined') module.exports = {PAGES, HOME_TITLE, SITE, CHECK_AREAS, CHECK_STATES, CHECK_SIZES};
