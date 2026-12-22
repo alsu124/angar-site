@@ -1002,7 +1002,7 @@
 
   function Ladder(props){
     return h('section', {className:'section', id:'put'}, h('div', {className:'wrap'},
-      SectionHead('Как мы работаем', 'Четыре шага от разговора до результата', 'Начинаем бесплатно. Платите, только когда видно, что именно получите и сколько это сэкономит.'),
+      SectionHead('Как мы работаем', 'Пять шагов от разговора до результата', 'Начинаем бесплатно. Платите, только когда видно, что именно получите и сколько это сэкономит.'),
       h('div', {className:'formats ladder'}, LADDER.map(function(x){
         return h('div', {className:'fmt' + (x.hot ? ' hot' : ''), key:x.n},
           h('p', {className:'label'}, 'Шаг ' + x.n),

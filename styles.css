@@ -395,3 +395,6 @@ blockquote{margin:24px 0 16px;font-family:var(--display);font-size:23px;line-hei
   body,.page{background:#fff !important}
   .check *{color:#111 !important;border-color:#ccc !important;background:transparent !important}
 }
+/* пять шагов: три карточки сверху, две снизу, без одинокой последней */
+@media (min-width:900px){.ladder{grid-template-columns:repeat(6,1fr)}.ladder .fmt{grid-column:span 2}.ladder .fmt:nth-child(n+4){grid-column:span 3}}
+@media (min-width:600px) and (max-width:899px){.ladder{grid-template-columns:1fr 1fr}.ladder .fmt:last-child{grid-column:1/-1}}
