@@ -403,7 +403,7 @@
       h('div', {className:'formats'},
         h('div', {className:'fmt hot'}, h('p', {className:'label'}, 'Прямо сейчас'), h('h3', null, 'Разбор здесь, с ИИ'),
           h('p', {className:'dim'}, LEADS ? 'ИИ-помощник задаст до 14 коротких вопросов о работе и сразу покажет, что можно автоматизировать.' : 'Шесть вопросов о деле. В конце увидишь варианты решений, примерную цену и сроки.'),
-          LEADS ? h('a', {className:'btn', href:BASE + '/angar-site/razgovor/'}, 'Начать разбор') : h('button', {type:'button', className:'btn', onClick:start}, 'Начать разбор')),
+          LEADS ? h('a', {className:'btn', href:BASE + '/razgovor/'}, 'Начать разбор') : h('button', {type:'button', className:'btn', onClick:start}, 'Начать разбор')),
         h('div', {className:'fmt'}, h('p', {className:'label'}, 'С человеком'), h('h3', null, 'Связаться с экспертом'),
           h('p', {className:'dim'}, 'Оставь контакт. Эксперт Ангара созвонится, расспросит о деле и предложит, с чего начать.'),
           h(Link, {className:'btn ghost', href:'/#zayavka', go:props.go, topic:'Разбор бизнеса с экспертом. Моё дело: '}, 'Связаться с экспертом'))),
