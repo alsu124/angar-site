@@ -446,3 +446,37 @@ blockquote{margin:24px 0 16px;font-family:var(--display);font-size:23px;line-hei
   .next2-steps button{font-size:11.5px;padding:4px 2px}
 }
 @media print{.rise{opacity:1;transform:none}}
+/* главный пример: студия */
+.top2{background:radial-gradient(ellipse at 50% 68%,rgba(224,162,87,.15),transparent 58%),var(--ink-2)}
+.top2 .next2-top>.without{flex:0 1 auto}
+.top2 h3{max-width:22ch}
+.without ul{list-style:none;margin:8px 0 0;padding:0;font-family:var(--display);font-size:clamp(23px,2.3vw,30px);line-height:1.35;color:var(--sand)}
+.without li{text-decoration:line-through;text-decoration-color:var(--amber);text-decoration-thickness:1px}
+.next2-ba.three{grid-template-columns:1fr 1.35fr 1.1fr}
+.hub2{display:flex;flex-direction:column;align-items:center;padding-top:6px}
+.hub2-h{margin-bottom:14px;text-align:center}
+.hub2-asks{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;width:100%;margin-bottom:24px}
+.hub2-asks button{min-height:64px;padding:12px 16px;text-align:left;background:var(--ink-3);color:var(--sand);border:1px solid rgba(234,225,210,.24);border-radius:12px 12px 12px 3px;font-size:14px;line-height:1.4;cursor:pointer;transition:background .3s,border-color .3s}
+.hub2-asks button:hover{border-color:var(--amber-lo)}
+.hub2-asks button[aria-pressed="true"]{background:rgba(224,162,87,.2);border-color:var(--amber)}
+.hub2-core{width:min(100%,520px);min-height:112px;padding:20px 28px;display:flex;flex-direction:column;justify-content:center;gap:6px;text-align:center;background:var(--ink);border:1px solid var(--amber);border-radius:3px;box-shadow:0 0 60px -14px rgba(224,162,87,.5)}
+.hub2-core b{font-family:var(--display);font-size:25px;font-weight:400;line-height:1.1;color:var(--amber)}
+.hub2-core p{font-size:15px;line-height:1.45;animation:hub2in .5s ease}
+@keyframes hub2in{from{opacity:0;transform:translateY(6px)}}
+.hub2-lines{width:100%;height:74px;display:block}
+.hub2-lines path{fill:none;stroke:rgba(234,225,210,.17);stroke-width:1;transition:stroke .5s}
+.hub2-lines .lit{stroke:var(--amber);stroke-width:1.6;stroke-dasharray:5 5;animation:hub2go 1s linear infinite}
+@keyframes hub2go{to{stroke-dashoffset:-20}}
+.hub2-nodes{list-style:none;margin:0;padding:0;width:100%;display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+.hub2-nodes li{padding:16px 12px 18px;text-align:center;background:var(--ink);border:1px solid var(--line);border-radius:3px;display:flex;flex-direction:column;gap:3px;transition:border-color .5s,box-shadow .5s}
+.hub2-nodes b{font-size:16px;transition:color .5s} .hub2-nodes span{font-size:12.5px;line-height:1.4;color:var(--sand-dim)}
+.hub2-nodes .lit{border-color:var(--amber);box-shadow:0 16px 40px -20px rgba(224,162,87,.7)} .hub2-nodes .lit b{color:var(--amber)}
+@media(max-width:900px){.next2-ba.three{grid-template-columns:1fr} .hub2-asks{grid-template-columns:1fr 1fr}}
+@media(max-width:700px){
+  .hub2-lines{display:none} .hub2-core{min-height:128px;padding:18px;margin-bottom:14px}
+  .hub2-asks{gap:8px;margin-bottom:14px} .hub2-asks button{font-size:13px;padding:10px 12px}
+  .hub2-nodes{grid-template-columns:repeat(6,1fr);gap:8px} .hub2-nodes li{grid-column:span 2;padding:12px 6px} .hub2-nodes li:nth-child(-n+2){grid-column:span 3}
+}
+@media (prefers-reduced-motion: reduce){.hub2-core p,.hub2-lines .lit{animation:none}}
+/* семь обычных карточек: последняя на всю ширину, чтобы не стояла одна */
+.cases2.dense>.case2:last-child{grid-column:1/-1}
