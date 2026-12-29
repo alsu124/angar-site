@@ -10,8 +10,9 @@ if ! command -v nginx >/dev/null; then
     echo "Порт 80 или 443 занят другой программой, nginx не ставлю:"; ss -ltnpH '( sport = :80 or sport = :443 )'; exit 1; fi
   apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y -q nginx
 fi
-if [ ! -e "$CONF" ] && grep -rlsE "server_name[^;]*[[:space:]]$D[[:space:];]" /etc/nginx/sites-enabled /etc/nginx/conf.d; then
-  echo "Этот домен уже настроен в файле выше. Ничего не меняю."; exit 1; fi
+# -R, а не -r: в sites-enabled лежат ссылки, без -R grep их пропускает
+OTHER="$(grep -RlsE "server_name([^;]*[[:space:]])?[[:space:]]*(www\.)?${D//./\\.}[[:space:];]" /etc/nginx/sites-enabled /etc/nginx/conf.d | grep -vxF "/etc/nginx/sites-enabled/$D" || true)"
+if [ -n "$OTHER" ]; then echo "Домен $D уже настроен здесь:"; echo "$OTHER"; echo "Ничего не меняю."; exit 1; fi
 if [ -e "$WWW" ] && [ ! -e "$WWW/.angar" ]; then echo "$WWW уже занята другим сайтом. Ничего не меняю."; exit 1; fi
 NEW="$(mktemp -d "$WWW.new.XXXX")"; cp -R "$SRC/." "$NEW/"; touch "$NEW/.angar"
 grep -rlI __SITE_URL__ "$NEW" | xargs -r sed -i "s#__SITE_URL__#https://$D#g"; chmod -R a+rX "$NEW"
@@ -37,9 +38,14 @@ fi
 nginx -t -q; systemctl reload nginx 2>/dev/null || systemctl start nginx
 echo "Файлы на месте: $WWW"
 if [ ! -d "/etc/letsencrypt/live/$D" ]; then
+  T="$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')"; echo "$T" > "$WWW/angar-check.txt"
+  GOT="$(curl -s --noproxy '*' -m 10 "http://$D/angar-check.txt" || true)"; rm -f "$WWW/angar-check.txt"
+  if [ "$GOT" != "$T" ]; then
+    echo "Домен $D ведёт не на этот сервер, а на: $(getent ahostsv4 "$D" | awk '{print $1}' | sort -u | xargs)"
+    echo "Файлы на месте, HTTPS не включаю. Исправьте A-запись домена и запустите ещё раз."; exit 1; fi
   command -v certbot >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -q certbot python3-certbot-nginx
   W=(); getent hosts "www.$D" >/dev/null && W=(-d "www.$D")
   certbot --nginx -d "$D" "${W[@]}" --non-interactive --agree-tos --register-unsafely-without-email --redirect \
-    || { echo "Сайт открывается по http://$D, но HTTPS не включён. Проверьте, что A-запись домена ведёт на этот сервер, и запустите ещё раз."; exit 1; }
+    || { echo "HTTPS не включён, причина выше. Исправьте и запустите ещё раз."; exit 1; }
 fi
 echo "Готово: https://$D/"
