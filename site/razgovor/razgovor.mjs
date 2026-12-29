@@ -24,7 +24,7 @@ function hello(s){
   const ok = el('input', {type:'checkbox', id:'ok'}), err = el('p', {className:'err', role:'alert'});
   const go = el('button', {type:'button', textContent:'Начать разговор', async onclick(){ if (!ok.checked){ err.textContent = 'Поставьте отметку о согласии.'; return; } go.disabled = true; try { chat(await begin()); } catch (e){ err.textContent = e.message; go.disabled = false; } }});
   main.replaceChildren(el('h1', {textContent:'Расскажите, как устроена ваша работа'}), el('p', {textContent:s.hello}),
-    el('p', {className:'dim', textContent:'Ответы увидит команда Ангара. ' + (s.where ? `Вопросы составляет нейросеть, она получает ваши ответы (${s.where}). ` : '') + 'Не пишите пароли, номера документов и карт, имена и телефоны ваших клиентов.'}),
+    el('p', {className:'dim', textContent:'Ответы увидит команда Ангара. Не пишите пароли, номера документов и карт, имена и телефоны ваших клиентов.'}),
     el('label', {className:'check'}, ok, el('span', {}, 'Согласен на ', el('a', {href:ROOT + 'soglasie/', target:'_blank', textContent:'обработку персональных данных'}), s.where ? ' и передачу ответов нейросети' : '')), err, el('div', {className:'acts'}, go), s.guest && s.contacts !== false ? el('p', {className:'dim'}, 'Удобнее поговорить с человеком? ', expert('Связаться с экспертом')) : '');
 }
 function chat(s, draft = ''){
