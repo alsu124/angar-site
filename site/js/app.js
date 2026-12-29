@@ -407,8 +407,8 @@
           h('p', {className:'dim'}, bot ? 'ИИ-помощник задаст до 14 коротких вопросов о работе и сразу покажет, что можно автоматизировать.' : 'Шесть вопросов о деле. В конце увидишь варианты решений, примерную цену и сроки.'),
           bot ? h('a', {className:'btn', href:BASE + '/razgovor/'}, 'Начать разбор') : h('button', {type:'button', className:'btn', onClick:start}, 'Начать разбор')),
         h('div', {className:'fmt'}, h('p', {className:'label'}, 'С человеком'), h('h3', null, 'Связаться с экспертом'),
-          h('p', {className:'dim'}, 'Оставь контакт. Эксперт Ангара созвонится, расспросит о деле и предложит, с чего начать.'),
-          h(Link, {className:'btn ghost', href:'/#zayavka', go:props.go, topic:'Разбор бизнеса с экспертом. Моё дело: '}, 'Связаться с экспертом'))),
+          h('p', {className:'dim'}, SITE.tg ? 'Напиши нам в Telegram. Эксперт Ангара расспросит о деле и предложит, с чего начать.' : 'Оставь контакт. Эксперт Ангара созвонится, расспросит о деле и предложит, с чего начать.'),
+          SITE.tg ? h('a', {className:'btn ghost', href:tgLink('expert'), target:'_blank', rel:'noopener'}, 'Связаться с экспертом') : h(Link, {className:'btn ghost', href:'/#zayavka', go:props.go, topic:'Разбор бизнеса с экспертом. Моё дело: '}, 'Связаться с экспертом'))),
       bot ? h('p', {className:'dim', style:{marginTop:'24px'}}, 'Нужна только примерная цена? ', h('button', {type:'button', className:'back', style:{display:'inline', margin:0}, onClick:start}, 'Ответь на шесть вопросов')) : null));
   }
   function Razbor(props){
@@ -577,6 +577,9 @@
   }
 
   const LEADS = SITE.leadsOn || /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  /* пока формы не отправляются, даём живой способ связи */
+  function tgLink(from){ return 'https://t.me/' + SITE.tg + '?start=' + from; }
+  function tgNote(text){ return SITE.tg ? h(Fragment, null, text + ' ', h('a', {href:tgLink('zayavka'), target:'_blank', rel:'noopener'}, 'Написать нам в Telegram')) : text; }
   /* откуда пришёл: ссылка вида /?from=rolik-1 или utm_source */
   function source(){ try { return sessionStorage.getItem('from') || ''; } catch(e){ return ''; } }
   (function(){
@@ -859,10 +862,10 @@
         .catch(function(){ setSt('err'); });
     }
     const NOTE = {
-      idle: SITE.leadsOn ? '' : LEADS ? 'Тестовый режим: заявка сохранится на этом компьютере.' : 'Черновик сайта: приём заявок ещё не подключён.',
+      idle: SITE.leadsOn ? '' : LEADS ? 'Тестовый режим: заявка сохранится на этом компьютере.' : tgNote('Форма пока не подключена.'),
       busy: 'Отправляем…',
       ok: 'Заявка отправлена. Скоро свяжемся.',
-      off: 'Заявка не отправлена: приём заявок ещё не подключён.',
+      off: tgNote('Заявка не отправлена: форма пока не подключена.'),
       err: 'Не получилось отправить заявку. Попробуй ещё раз чуть позже.'
     };
     return h('section', {className:'section', id:'zayavka'},
@@ -1373,9 +1376,9 @@
         .then(function(r){ if (!r.ok) throw new Error(r.status); setSt('ok'); e.target.reset(); setPains([]); setCan([]); setRules(false); })
         .catch(function(){ setSt('err'); });
     }
-    const NOTE = {idle:SITE.leadsOn ? '' : LEADS ? 'Тестовый режим: анкета сохранится на этом компьютере.' : 'Черновик сайта: приём анкет ещё не подключён.',
+    const NOTE = {idle:SITE.leadsOn ? '' : LEADS ? 'Тестовый режим: анкета сохранится на этом компьютере.' : tgNote('Форма пока не подключена.'),
       busy:'Отправляем…', ok:pro ? 'Анкета отправлена. Куратор посмотрит работы и напишет вам.' : 'Анкета отправлена. Свяжемся и договоримся о бесплатной диагностике.',
-      off:'Анкета не отправлена: приём ещё не подключён.', err:'Не получилось отправить. Попробуйте чуть позже.',
+      off:tgNote('Анкета не отправлена: форма пока не подключена.'), err:'Не получилось отправить. Попробуйте чуть позже.',
       noskill:'Отметьте хотя бы один навык.', norules:'Подтвердите, что согласны с правилами работы с клиентами.'};
     const door = function(v, t){ return h('button', {type:'button', className:'opt', 'aria-pressed':side === v, onClick:function(){ setSide(v); setSt('idle'); history.replaceState(null, '', v === 'pro' ? '#ispolnitel' : '#kompaniya'); }}, t); };
     const perks = pro ? P.perks : C.perks;

@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Разбор бизнеса в виде диалога: сервер для страницы /razgovor/. Только стандартная библиотека.
-Запуск: bot.py serve | check (проверить ключ) | talks (показать разговоры). Настройки — в /etc/angar-bot.env"""
+Здесь же Telegram-бот: передаёт обращения в группу команды и ответы из неё обратно человеку.
+Запуск: bot.py serve | check (проверить ключ DeepSeek) | tgcheck (ключ Telegram) | tgstatus | talks (показать разговоры).
+Настройки — в /etc/angar-bot.env"""
 import hashlib, json, os, re, secrets, sys, threading, time, urllib.error, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -9,6 +11,9 @@ KEY = os.environ.get('DEEPSEEK_API_KEY', '')
 URL = os.environ.get('DEEPSEEK_URL', 'https://api.deepseek.com')
 PORT = int(os.environ.get('PORT', '5017'))
 CONTACTS = os.environ.get('CONTACTS') == '1'      # форма контакта: только после заполнения политики и согласия
+TG_TOKEN = os.environ.get('TG_TOKEN', '')
+TG_CODE = os.environ.get('TG_CODE', '')          # код, которым команда привязывает свою группу
+TG_URL = os.environ.get('TG_URL', 'https://api.telegram.org')
 DAILY = int(os.environ.get('DAILY', '600'))       # потолок запросов к нейросети в сутки
 DIR = Path(os.environ.get('STATE_DIRECTORY', '/var/lib/angar-bot'))
 MAX, ENOUGH, KEEP = 14, 6, 7 * 86400
@@ -127,9 +132,9 @@ def sweep():
             except (OSError, ValueError, KeyError) as e: log('Не разобрал файл', p.name, type(e).__name__)
         time.sleep(3600)
 
-def view(t=None):
-    t = t or {'msgs': []}
-    return {'msgs': t['msgs'], 'max': MAX, 'where': WHERE, 'hello': HELLO, 'contacts': CONTACTS, 'guest': not t.get('contact'), 'sent': bool(t.get('contact')), 'done': bool(t.get('done')), 'preview': t.get('preview')}
+def view(t=None, key=''):
+    t = t or {'msgs': []}; done = bool(t.get('done') and key)
+    return {'tg': f'https://t.me/{_tg["name"]}?start=r_{path(key).stem}' if done and _tg['name'] and _tg['chat'] else '', 'msgs': t['msgs'], 'max': MAX, 'where': WHERE, 'hello': HELLO, 'contacts': CONTACTS, 'guest': not t.get('contact'), 'sent': bool(t.get('contact')), 'done': bool(t.get('done')), 'preview': t.get('preview')}
 
 def say(t, text):
     msgs = t['msgs'] + [{'who': 'client', 'text': text}]; asked = sum(m['who'] == 'agent' for m in t['msgs'])
@@ -162,11 +167,110 @@ def post(b, key, ip):
             if not CONTACTS or not t.get('done'): raise Fail(403, 'Контакты сейчас не принимаем.')
             who = {'name': clean(b.get('name'), 80), 'contact': clean(b.get('contact'), 80)}
             if not re.search(r'(\d\D*){10}|@\w{4}', who['contact']): raise Fail(400, 'Укажите телефон или имя в Telegram, например @ivan.')
-            t = {**t, 'contact': who}
+            t = {**t, 'contact': who}; team(f'Контакт после разбора: {who["name"]}, {who["contact"]}\n\n' + brief(t))
         elif act != 'start': raise Fail(400, 'Непонятный запрос.')
-        save(key, t); return view(t)
+        save(key, t); return view(t, key)
     finally:
         with _lock: _busy.discard(key)
+
+# ---------- Telegram: человек пишет боту, команда отвечает из группы ----------
+# Номер чата человека стоит последней строкой сообщения в группе (#id…), поэтому отдельно его не храним.
+_tg, _seen = {'name': '', 'chat': 0, 'code': ''}, {}
+WELCOME = 'Здравствуйте! Это Ангар. Напишите, чем занимаетесь и что хотите улучшить. Сообщение прочитает человек из нашей команды и ответит здесь. Не присылайте пароли, номера документов и карт.'
+SEEN = 'Здравствуйте! Передали ваш разбор эксперту Ангара. Он ответит здесь. Пока можете написать, что для вас важнее всего и когда удобно поговорить.'
+
+def tg(method, **a):
+    r = urllib.request.Request(f'{TG_URL}/bot{TG_TOKEN}/{method}', json.dumps(a).encode(), {'Content-Type': 'application/json'})
+    try:
+        with urllib.request.urlopen(r, timeout=65) as f: return json.load(f)['result']
+    except urllib.error.HTTPError as e:                # адрес с ключом в журнал не пишем
+        try: d = json.loads(e.read(2000))
+        except ValueError: d = {}
+        x = Fail(e.code, clean(d.get('description'), 200) or 'ошибка Telegram'); x.move = (d.get('parameters') or {}).get('migrate_to_chat_id'); raise x from None
+
+def tg_save(**new):
+    _tg.update(new); p = DIR / 'telegram.conf'; tmp = DIR / 'telegram.tmp'
+    tmp.write_text(json.dumps({'chat': _tg['chat'], 'code': _tg['code']})); tmp.replace(p)
+
+def tg_load():
+    try: _tg.update(json.loads((DIR / 'telegram.conf').read_text()))
+    except (OSError, ValueError): pass
+    if _tg['code'] != TG_CODE: _tg.update(chat=0, code='')       # выдан новый код — группу привязывают заново
+
+def team(text, tail=''):
+    """Сообщение в группу команды. Вернёт False, если группы нет или Telegram не принял."""
+    if not TG_TOKEN or not _tg['chat']: return False
+    for _ in range(2):
+        try: tg('sendMessage', chat_id=_tg['chat'], text=text[:3600] + tail, link_preview_options={'is_disabled': True}); return True
+        except Fail as e:
+            if getattr(e, 'move', None): tg_save(chat=e.move); continue
+            log('Telegram, группа:', e.code, e); return False
+        except (OSError, ValueError, KeyError) as e: log('Telegram, группа:', type(e).__name__); return False
+
+def brief(t):
+    p = t.get('preview') or {}; said = [m['text'] for m in t['msgs'] if m['who'] == 'client' and m['text'] != 'Закончить']
+    out = ['Бизнес: ' + said[0][:400]] if said else []
+    if p.get('now'): out.append('Сейчас: ' + p['now'])
+    if p.get('ideas'): out.append('Что автоматизировать:\n' + '\n'.join('— ' + i['what'] for i in p['ideas']))
+    if p.get('first'): out.append('С чего начать: ' + p['first'])
+    if t.get('source'): out.append('Откуда пришёл: ' + t['source'])
+    return '\n\n'.join(out)
+
+def person(u): return clean(' '.join(filter(None, [u.get('first_name'), u.get('last_name')])), 80) + (f' @{u["username"]}' if u.get('username') else '')
+
+def often(k, sec):
+    now = time.time(); hit = now - _seen.get(k, 0) < sec
+    if not hit:
+        if len(_seen) > 5000: _seen.clear()
+        _seen[k] = now
+    return hit
+
+def from_person(m):
+    uid, text = m['chat']['id'], clean(m.get('text'), 3000); tail = f'\n\nЧтобы ответить, нажмите «Ответить» на это сообщение.\n#id{uid}'
+    reply = lambda x: tg('sendMessage', chat_id=uid, text=x)
+    if text.startswith('/start'):
+        got = re.search(r' r_([0-9a-f]{40})$', text)
+        if not got: return reply(WELCOME)
+        try: t = json.loads((DIR / (got[1] + '.json')).read_text('utf-8'))
+        except (OSError, ValueError): return reply('Этот разбор уже удалён. ' + WELCOME)
+        if often((uid, got[1]), 86400): return reply('Разбор уже у эксперта, он ответит здесь.')
+        if team(f'НОВАЯ ЗАЯВКА: разбор с экспертом\nОт: {person(m["from"])}\n\n' + brief(t), tail): return reply(SEEN)
+        _seen.pop((uid, got[1]), None); return reply('Сейчас не получилось передать разбор. Попробуйте ещё раз позже.')
+    try: limit('tg', uid, 30)
+    except Fail: return None if often((uid, 'stop'), 3600) else reply('Слишком много сообщений подряд. Продолжим через час.')
+    ok = team(f'{person(m["from"])} пишет:\n\n' + (text or 'прислал файл, фото или голосовое, оно ниже'), tail)
+    if ok and not text: tg('forwardMessage', chat_id=_tg['chat'], from_chat_id=uid, message_id=m['message_id'])
+    if not ok: reply('Сейчас не получилось передать сообщение. Попробуйте ещё раз позже.')
+    elif not often((uid, 'ack'), 6 * 3600): reply('Передали команде. Ответим здесь, в этом чате.')
+
+def from_group(m):
+    chat, text = m['chat']['id'], clean(m.get('text'), 200); got = re.fullmatch(r'/group(?:@\w+)? +(\d{8})', text)
+    if m.get('migrate_to_chat_id') and chat == _tg['chat']: return tg_save(chat=m['migrate_to_chat_id'])
+    if got and TG_CODE and not _tg['chat']:
+        limit('group', 'code', 20)
+        if not secrets.compare_digest(got[1], TG_CODE): return tg('sendMessage', chat_id=chat, text='Код не подошёл. Он показан в консоли сервера.')
+        tg_save(chat=chat, code=TG_CODE)
+        return tg('sendMessage', chat_id=chat, text='Готово: заявки с сайта будут приходить сюда. Чтобы ответить человеку, нажмите «Ответить» на его сообщение.')
+    r = m.get('reply_to_message') or {}; to = re.search(r'#id(\d+)$', r.get('text') or '')
+    if chat != _tg['chat'] or not to or (r.get('from') or {}).get('username') != _tg['name']: return
+    try: tg('copyMessage', chat_id=int(to[1]), from_chat_id=chat, message_id=m['message_id'])
+    except Fail as e: return tg('sendMessage', chat_id=chat, text='Не доставлено: ' + ('человек заблокировал бота.' if e.code == 403 else str(e)))
+    try: tg('setMessageReaction', chat_id=chat, message_id=m['message_id'], reaction=[{'type': 'emoji', 'emoji': '👍'}])
+    except Fail: pass
+
+def tg_loop():
+    offset = 0
+    while True:
+        try:
+            if not _tg['name']: tg('deleteWebhook'); _tg['name'] = tg('getMe')['username']; log('Telegram: @' + _tg['name'], 'группа есть' if _tg['chat'] else 'группа не привязана')
+            for u in tg('getUpdates', offset=offset, timeout=50, allowed_updates=['message']):
+                offset = u['update_id'] + 1; m = u.get('message')
+                try:
+                    if m and m['chat']['type'] == 'private': from_person(m)
+                    elif m and m['chat']['type'] in ('group', 'supergroup'): from_group(m)
+                except (Fail, OSError, ValueError, KeyError, TypeError) as e: log('Telegram, сообщение:', type(e).__name__, e if isinstance(e, Fail) else '')
+        except Fail as e: log('Telegram:', e.code, e); time.sleep(300 if e.code in (401, 404) else 10)
+        except (OSError, ValueError, KeyError) as e: log('Telegram:', type(e).__name__); time.sleep(10)
 
 class Web(BaseHTTPRequestHandler):
     server_version, sys_version, timeout = 'angar', '', 30
@@ -180,7 +284,7 @@ class Web(BaseHTTPRequestHandler):
             if self.path.split('?')[0] != '/api/razgovor': raise Fail(404, 'Нет такой страницы.')
             key, ip = self.headers.get('X-Talk', ''), self.headers.get('X-Real-IP', '-')
             if not KEY: return self.answer(200, {'off': True})
-            if not body: return self.answer(200, view(load(key) if key else None))
+            if not body: return self.answer(200, view(load(key), key) if key else view())
             size = int(self.headers.get('Content-Length') or 0)
             if not 0 < size <= 16000 or 'json' not in self.headers.get('Content-Type', ''): raise Fail(400, 'Непонятный запрос.')
             b = json.loads(self.rfile.read(size)); self.answer(200, post(b if isinstance(b, dict) else {}, key, ip))
@@ -204,6 +308,11 @@ def check():
         except (OSError, ValueError): code = -1
         sys.exit({401: 'DeepSeek не принял ключ. Скопируйте его целиком, он начинается с sk-.', -1: 'С этого сервера не открывается api.deepseek.com.'}.get(code, 'Ключ верный, но DeepSeek не ответил. Проверьте баланс на platform.deepseek.com.'))
 
+def tgcheck():
+    try: print('Telegram отвечает, бот @' + tg('getMe')['username'])
+    except Fail as e: sys.exit('Telegram не принял ключ. Скопируйте ключ из сообщения @BotFather целиком.' if e.code in (401, 404) else f'Telegram ответил ошибкой: {e}')
+    except (OSError, ValueError, KeyError): sys.exit('С этого сервера не открывается api.telegram.org.')
+
 def talks():
     items = sorted((json.loads(p.read_text('utf-8')) for p in DIR.glob('*.json')), key=lambda t: t['at'])
     for t in items:
@@ -215,7 +324,10 @@ def talks():
 if __name__ == '__main__':
     what = sys.argv[1] if len(sys.argv) > 1 else 'serve'
     if what == 'check': check()
+    elif what == 'tgcheck': tgcheck()
+    elif what == 'tgstatus': tg_load(); print('linked' if _tg['chat'] else 'none')
     elif what == 'talks': talks()
     else:
-        DIR.mkdir(parents=True, exist_ok=True); threading.Thread(target=sweep, daemon=True).start()
+        DIR.mkdir(parents=True, exist_ok=True); threading.Thread(target=sweep, daemon=True).start(); tg_load()
+        if TG_TOKEN: threading.Thread(target=tg_loop, daemon=True).start()
         log(f'Слушаю 127.0.0.1:{PORT}'); ThreadingHTTPServer(('127.0.0.1', PORT), Web).serve_forever()
