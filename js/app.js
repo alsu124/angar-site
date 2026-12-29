@@ -1137,13 +1137,62 @@
       })));
   }
 
+  /* продолжение примера: заявка на глазах проходит путь от 1С до таблицы цен. Проигрывается один раз, шаги можно нажимать */
+  function NextCase(props){
+    const c = NEXT_CASE, box = useRef(null), last = c.steps.length;
+    const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches || !window.IntersectionObserver;
+    const [n, setN] = useState(calm ? last : 0), [auto, setAuto] = useState(!calm);
+    useEffect(function(){
+      if (calm) return;
+      const io = new IntersectionObserver(function(e){ if (e[0].isIntersecting){ io.disconnect(); setN(function(x){ return x || 1; }); } }, {threshold:.35});
+      io.observe(box.current);
+      return function(){ io.disconnect(); };
+    }, []);
+    useEffect(function(){
+      if (!auto || !n || n >= last) return;
+      const t = setTimeout(function(){ setN(n + 1); }, n === 3 ? 2600 : 2000);
+      return function(){ clearTimeout(t); };
+    }, [n, auto]);
+    const at = function(k){ return n >= k ? ' in' : ''; }, live = function(){ return [].slice.call(arguments).indexOf(n) >= 0 ? ' live' : ''; };
+    return h('article', {className:'next2', id:props.embedded ? undefined : 'zakupki'},
+      h('div', {className:'next2-top'},
+        h('div', null, h('p', {className:'label'}, c.label), h('h3', null, c.title), h('p', {className:'next2-lead'}, c.text)),
+        h('dl', {className:'next2-facts'}, c.facts.map(function(f){ return h('div', {key:f[1]}, h('dt', null, f[1]), h('dd', null, f[0])); }))),
+      h('div', {className:'next2-ba'},
+        h('p', {className:'dim'}, h('b', null, 'Сейчас. '), c.was),
+        h('p', null, h('b', null, 'Станет. '), c.will)),
+      h('ol', {className:'next2-steps', style:{'--done':n ? (n - 1) / (last - 1) : 0}}, c.steps.map(function(s, i){
+        return h('li', {key:s, className:at(i + 1) + live(i + 1)},
+          h('button', {type:'button', 'aria-current':n === i + 1 ? 'step' : undefined, onClick:function(){ setAuto(false); setN(i + 1); }}, h('i', {'aria-hidden':true}, i + 1), s)); })),
+      h('div', {className:'flow', ref:box},
+        h('section', {className:'pane' + live(1), 'aria-label':c.steps[0]},
+          h('p', {className:'pane-h'}, h('b', null, '1С'), 'Новая заявка'),
+          h('dl', {className:'order rise' + at(1)}, c.order.map(function(o){ return h('div', {key:o[0]}, h('dt', null, o[0]), h('dd', null, o[1])); }))),
+        h('section', {className:'pane chat' + live(2, 3), 'aria-label':'Переписка с поставщиками'},
+          h('p', {className:'pane-h'}, h('b', null, 'WeChat'), 'Переписка с поставщиками'),
+          h('p', {className:'msg mine rise' + at(2), lang:'en'}, h('small', {lang:'ru'}, 'ИИ-агент'), c.ask),
+          c.offers.map(function(o, i){ return h('p', {key:o[0], className:'msg rise' + at(3), lang:'en', style:{'--i':i}}, h('small', {lang:'ru'}, 'Поставщик ' + o[0]), o[1]); })),
+        h('section', {className:'pane' + live(4), 'aria-label':c.steps[3]},
+          h('p', {className:'pane-h'}, h('b', null, 'Таблица'), 'Сравнение цен'),
+          h('table', {className:'offers'},
+            h('thead', null, h('tr', null, ['Поставщик', 'Цена', 'Партия от', 'Срок'].map(function(t){ return h('th', {key:t, scope:'col'}, t); }))),
+            h('tbody', null, c.offers.map(function(o, i){
+              return h('tr', {key:o[0], className:'rise' + at(4), style:{'--i':i}}, h('td', null, o[0]), h('td', null, o[2]), h('td', null, o[3]), h('td', null, o[4])); }))),
+          h('p', {className:'pick rise' + at(4), style:{'--i':3}}, 'Выбирает закупщик'))),
+      h('div', {className:'next2-foot'},
+        h('p', {className:'dim'}, 'Заявка, поставщики и цены на схеме вымышленные.'),
+        h('div', {className:'pair'},
+          calm ? null : h('button', {type:'button', className:'more', onClick:function(){ setAuto(true); setN(1); }}, 'Показать ещё раз'),
+          h(Link, {className:'btn', href:'/#zayavka', go:props.go, topic:'Хочу так же: ' + c.repeat}, 'Хочу такого агента'))));
+  }
+
   function Examples(props){
     const [open, setOpen] = useState(-1);
     return h('section', {className:'section', id:props.embedded ? 'klienty-spisok' : 'primery', style:props.embedded ? {paddingTop:0} : null}, h('div', {className:'wrap'},
       SectionHead('Наши клиенты', 'Что уже работает у наших клиентов', 'Производство, услуги, торговля, обучение. Каждое решение можно повторить и адаптировать под ваш бизнес.'),
-      h('div', {className:'cases2'}, EXAMPLES.map(function(x, i){
+      h('div', {className:'cases2 dense'}, EXAMPLES.map(function(x, i){
         const on = open === i;
-        return h('article', {className:'case2' + (on ? ' on' : ''), key:x.title},
+        const card = h('article', {className:'case2' + (on ? ' on' : '') + (x.next ? ' has-next' : ''), key:x.title},
           h('p', {className:'label'}, x.area),
           h('h3', null, x.title),
           h('p', {className:'dim'}, h('b', null, 'Было. '), x.was),
@@ -1152,6 +1201,7 @@
           h('div', {className:'case2-foot'},
             h('button', {type:'button', className:'more', 'aria-expanded':on, onClick:function(){ setOpen(on ? -1 : i); }}, on ? 'Свернуть' : 'Что сделали'),
             h(Link, {href:'/#zayavka', go:props.go, topic:'Хочу так же: ' + x.repeat}, 'Хочу так же →')));
+        return x.next ? h(Fragment, {key:x.title}, card, h(NextCase, {go:props.go, embedded:props.embedded})) : card;
       })),
       REVIEWS.length ? h('div', {className:'reviews'},
         h('h3', null, 'Отзывы клиентов'),

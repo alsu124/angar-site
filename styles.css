@@ -398,3 +398,51 @@ blockquote{margin:24px 0 16px;font-family:var(--display);font-size:23px;line-hei
 /* пять шагов: три карточки сверху, две снизу, без одинокой последней */
 @media (min-width:900px){.ladder{grid-template-columns:repeat(6,1fr)}.ladder .fmt{grid-column:span 2}.ladder .fmt:nth-child(n+4){grid-column:span 3}}
 @media (min-width:600px) and (max-width:899px){.ladder{grid-template-columns:1fr 1fr}.ladder .fmt:last-child{grid-column:1/-1}}
+/* продолжение примера: широкий блок со схемой под карточкой, dense поднимает следующую карточку в пустое место */
+.cases2.dense{grid-auto-flow:row dense}
+.has-next{border-top-color:var(--amber)}
+.next2{grid-column:1/-1;min-width:0;padding:44px 40px 36px;border-top:1px solid var(--amber);background:radial-gradient(ellipse at 50% 0%,rgba(224,162,87,.13),transparent 62%),var(--ink-2);display:flex;flex-direction:column;gap:30px;font-size:14px;font-weight:300}
+.next2 b{font-weight:600;color:var(--sand)}
+.next2 .label{color:var(--amber)}
+.next2-top{display:flex;flex-wrap:wrap;gap:28px 60px;justify-content:space-between;align-items:flex-end}
+.next2-top>div{flex:1 1 380px}
+.next2 h3{font-size:clamp(30px,3.6vw,46px);line-height:1.08;font-weight:300;margin:12px 0 14px}
+.next2-lead{font-size:16px;max-width:46ch}
+.next2-facts{display:flex;gap:34px;margin:0;align-items:flex-start;justify-content:flex-end} .next2-facts>div{display:flex;flex-direction:column;gap:6px;max-width:120px} .next2-facts dd{order:-1}
+.next2-facts dd{margin:0;font-family:var(--display);font-size:38px;line-height:1.1;color:var(--amber);white-space:nowrap;font-variant-numeric:lining-nums}
+.next2-facts dt{font-size:12.5px;line-height:1.4;color:var(--sand-dim)}
+.next2-ba{display:grid;grid-template-columns:1fr 1fr;gap:18px 40px;padding-top:24px;border-top:1px solid var(--line)}
+.next2-steps{list-style:none;margin:6px 0 -8px;padding:0;display:grid;grid-template-columns:repeat(4,1fr);position:relative}
+.next2-steps::before,.next2-steps::after{content:'';position:absolute;top:21px;left:12.5%;width:75%;height:1px;background:var(--line)}
+.next2-steps::after{background:var(--amber);transform:scaleX(var(--done));transform-origin:0 0;transition:transform .9s ease}
+.next2-steps button{position:relative;z-index:1;width:100%;min-height:44px;padding:4px 6px;background:none;border:0;color:var(--sand-dim);font-size:13px;line-height:1.35;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:10px;transition:color .3s}
+.next2-steps i{font-style:normal;font-size:13px;width:34px;height:34px;display:grid;place-items:center;border-radius:50%;background:var(--ink-3);border:1px solid var(--line);transition:.4s}
+.next2-steps button:hover,.next2-steps .in button{color:var(--sand)}
+.next2-steps .in i{border-color:var(--amber);color:var(--amber)}
+.next2-steps .live i{background:var(--amber);color:var(--ink);font-weight:600;box-shadow:0 0 0 6px rgba(224,162,87,.14)}
+.flow{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.2fr) minmax(0,1.1fr);gap:34px}
+.pane{position:relative;min-width:0;background:var(--ink);border:1px solid var(--line);border-radius:3px;padding:20px;display:flex;flex-direction:column;gap:12px;transition:border-color .5s,box-shadow .5s}
+.pane.live{border-color:var(--amber-lo);box-shadow:0 18px 50px -22px rgba(224,162,87,.5)}
+.pane+.pane::before{content:'→';position:absolute;right:calc(100% + 9px);top:50%;transform:translateY(-50%);color:var(--amber);font-size:17px;line-height:1}
+.pane-h{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;font-size:12.5px;color:var(--sand-dim);padding-bottom:12px;border-bottom:1px solid var(--line)}
+.pane-h b{font-size:14px}
+.rise{opacity:0;transform:translateY(10px)}
+.rise.in{opacity:1;transform:none;transition:opacity .6s ease calc(var(--i,0)*.45s),transform .6s ease calc(var(--i,0)*.45s)}
+.order{margin:0;display:flex;flex-direction:column;gap:14px} .order dt{font-size:12px;color:var(--sand-dim)} .order dd{margin:0;font-size:15px;font-weight:400}
+.msg{align-self:flex-start;max-width:88%;padding:9px 13px 11px;border-radius:3px 12px 12px 12px;background:var(--ink-3);font-size:13.5px;line-height:1.45}
+.msg small{display:block;font-size:11.5px;color:var(--sand-dim);margin-bottom:2px}
+.msg.mine{align-self:flex-end;border-radius:12px 3px 12px 12px;background:rgba(224,162,87,.2)} .msg.mine small{color:var(--amber)}
+.offers{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+.offers th{font-size:11.5px;font-weight:400;color:var(--sand-dim);text-align:left;padding:0 6px 8px 0;vertical-align:bottom}
+.offers td{padding:12px 6px 12px 0;border-top:1px solid var(--line);white-space:nowrap} .offers td:nth-child(2){color:var(--amber);font-weight:600}
+.pick{margin-top:auto;padding:11px 14px;border:1px dashed var(--amber-lo);text-align:center;font-weight:500}
+.next2-foot{display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center} .next2-foot .dim{font-size:12.5px}
+.next2-foot .pair{margin:0;align-items:center} .next2-foot .more{min-height:42px;flex:none}
+@media(max-width:900px){
+  .next2{padding:32px 20px 28px;gap:26px} .next2-ba{grid-template-columns:1fr}
+  .next2-facts{gap:20px;justify-content:space-between} .next2-facts dd{font-size:30px}
+  .flow{grid-template-columns:minmax(0,1fr)} .pane{padding:18px 16px}
+  .pane+.pane::before{content:'↓';right:auto;left:50%;top:-25px;transform:translateX(-50%)}
+  .next2-steps button{font-size:11.5px;padding:4px 2px}
+}
+@media print{.rise{opacity:1;transform:none}}
