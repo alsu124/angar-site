@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Разбор бизнеса в виде диалога: сервер для страницы /razgovor/. Только стандартная библиотека.
-Здесь же Telegram-бот: передаёт обращения в группу команды и ответы из неё обратно человеку.
-Запуск: bot.py serve | check (проверить ключ DeepSeek) | tgcheck (ключ Telegram) | tgstatus | talks (показать разговоры).
+Разборы и заявки из всех форм сайта уходят в Telegram-группу команды, дальше команда пишет клиенту сама.
+Если кто-то напишет боту напрямую, сообщение тоже придёт в группу, и на него можно ответить оттуда.
+Запуск: bot.py serve | check (проверить ключ DeepSeek) | tgcheck (ключ Telegram) | tgstatus | tgtest (проверочное сообщение в группу) | talks (показать разговоры).
 Настройки — в /etc/angar-bot.env"""
 import hashlib, json, os, re, secrets, sys, threading, time, urllib.error, urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -131,9 +132,9 @@ def sweep():
             except (OSError, ValueError, KeyError) as e: log('Не разобрал файл', p.name, type(e).__name__)
         time.sleep(3600)
 
-def view(t=None, key=''):
-    t = t or {'msgs': []}; done, link = bool(t.get('done') and key), f'https://t.me/{_tg["name"]}?start=' if _tg['name'] and _tg['chat'] else ''
-    return {'tg': link and done and f'{link}r_{path(key).stem}' or '', 'expert': link and link + 'expert', 'msgs': t['msgs'], 'max': MAX, 'where': WHERE, 'hello': HELLO, 'contacts': bool(_tg['chat']), 'guest': not t.get('asked'), 'sent': bool(t.get('asked')), 'done': bool(t.get('done')), 'preview': t.get('preview')}
+def view(t=None):
+    t = t or {'msgs': []}
+    return {'msgs': t['msgs'], 'max': MAX, 'where': WHERE, 'hello': HELLO, 'contacts': bool(_tg['chat']), 'guest': not t.get('asked'), 'sent': bool(t.get('asked')), 'done': bool(t.get('done')), 'preview': t.get('preview')}
 
 def say(t, text):
     msgs = t['msgs'] + [{'who': 'client', 'text': text}]; asked = sum(m['who'] == 'agent' for m in t['msgs'])
@@ -164,17 +165,17 @@ def post(b, key, ip):
             t = say(t, text)
         elif act == 'contact':
             if not _tg['chat'] or not t.get('done'): raise Fail(403, 'Заявки сейчас не принимаем.')
-            if t.get('asked'): return view(t, key)
-            limit('lead', ip, 5)
+            if t.get('asked'): return view(t)
+            limit('lead', ip, 10)
             who = {'name': clean(b.get('name'), 80), 'contact': clean(b.get('contact'), 80)}
             if not re.search(r'(\d\D*){10}|@\w{4}', who['contact']): raise Fail(400, 'Укажите телефон или имя в Telegram, например @ivan.')
             # имя и телефон на сервере не храним: они сразу уходят в группу
-            if not team(f'НОВАЯ ЗАЯВКА с сайта\nИмя: {who["name"] or "не указано"}\nКонтакт: {who["contact"]}\n\n' + brief(t, path(key).stem)): raise Fail(502, 'Не получилось отправить заявку. Попробуйте ещё раз или напишите нам в Telegram.')
+            if not team(f'НОВАЯ ЗАЯВКА с сайта\nИмя: {who["name"] or "не указано"}\nКонтакт: {who["contact"]}\n\n' + brief(t, path(key).stem)): raise Fail(502, 'Не получилось отправить заявку. Попробуйте ещё раз чуть позже.')
             t = {**t, 'asked': True}
         elif act != 'start': raise Fail(400, 'Непонятный запрос.')
         save(key, t)
         if t.get('done'): _wake.set()
-        return view(t, key)
+        return view(t)
     finally:
         with _lock: _busy.discard(key)
 
@@ -182,7 +183,6 @@ def post(b, key, ip):
 # Номер чата человека стоит последней строкой сообщения в группе (#id…), поэтому отдельно его не храним.
 _tg, _seen, _wake = {'name': '', 'chat': 0, 'code': ''}, {}, threading.Event()
 WELCOME = 'Здравствуйте! Это Ангар. Напишите, чем занимаетесь и что хотите улучшить. Сообщение прочитает человек из нашей команды и ответит здесь. Не присылайте пароли, номера документов и карт.'
-SEEN = 'Здравствуйте! Передали ваш разбор эксперту Ангара. Он ответит здесь. Пока можете написать, что для вас важнее всего и когда удобно поговорить.'
 
 def tg(method, **a):
     r = urllib.request.Request(f'{TG_URL}/bot{TG_TOKEN}/{method}', json.dumps(a).encode(), {'Content-Type': 'application/json'})
@@ -205,6 +205,7 @@ def tg_load():
 def team(text, tail=''):
     """Сообщение в группу команды. Вернёт False, если группы нет или Telegram не принял."""
     if not TG_TOKEN or not _tg['chat']: return False
+    text = text.replace('#id', '# id')             # метку адресата ставим только мы, в чужом тексте она не сработает
     for _ in range(2):
         try: tg('sendMessage', chat_id=_tg['chat'], text=text[:3600] + tail, link_preview_options={'is_disabled': True}); return True
         except Fail as e:
@@ -252,13 +253,7 @@ def from_person(m):
     uid, text = m['chat']['id'], clean(m.get('text'), 3000); tail = f'\n\nЧтобы ответить, нажмите «Ответить» на это сообщение.\n#id{uid}'
     reply = lambda x: tg('sendMessage', chat_id=uid, text=x)
     if text.startswith('/start'):
-        got = re.search(r' r_([0-9a-f]{40})$', text)
-        if not got: return reply(WELCOME)
-        try: t = json.loads((DIR / (got[1] + '.json')).read_text('utf-8'))
-        except (OSError, ValueError): return reply('Этот разбор уже удалён. ' + WELCOME)
-        if often((uid, got[1]), 86400): return reply('Разбор уже у эксперта, он ответит здесь.')
-        if team(f'НОВАЯ ЗАЯВКА: разбор с экспертом\nОт: {person(m["from"])}\n\n' + brief(t, got[1]), tail): return reply(SEEN)
-        _seen.pop((uid, got[1]), None); return reply('Сейчас не получилось передать разбор. Попробуйте ещё раз позже.')
+        return reply(WELCOME)
     try: limit('tg', uid, 30)
     except Fail: return None if often((uid, 'stop'), 3600) else reply('Слишком много сообщений подряд. Продолжим через час.')
     ok = team(f'{person(m["from"])} пишет:\n\n' + (text or 'прислал файл, фото или голосовое, оно ниже'), tail)
@@ -295,6 +290,21 @@ def tg_loop():
         except Fail as e: log('Telegram:', e.code, e); time.sleep(300 if e.code in (401, 404) else 10)
         except (OSError, ValueError, KeyError) as e: log('Telegram:', type(e).__name__); time.sleep(10)
 
+def lead(b, ip):
+    """Заявка из формы на сайте. На сервере не сохраняем: либо она ушла в группу, либо человек видит ошибку."""
+    if clean(b.get('company'), 10): return {'ok': True}          # ловушка для спам-роботов: люди это поле не видят
+    name, contact, task = clean(b.get('name'), 80), clean(b.get('contact'), 80), clean(b.get('task'), 2600)
+    if not name or len(contact) < 4 or b.get('consent') is not True: raise Fail(400, 'Заполните имя, контакт и согласие.')
+    if not _tg['chat']: raise Fail(503, 'Приём заявок не подключён.')
+    limit('lead', ip, 10)
+    text = f'НОВАЯ ЗАЯВКА с сайта\nИмя: {name}\nКонтакт: {contact}\nКто: {clean(b.get("who"), 80) or "не указано"}\n\n{task or "Задачу не описали."}'
+    site = b.get('site') if isinstance(b.get('site'), dict) else {}
+    for k, title in (('name', 'Название'), ('offer', 'Предложение'), ('services', 'Услуги'), ('phone', 'Телефон'), ('telegram', 'Telegram'), ('style', 'Стиль')):
+        if clean(site.get(k), 300): text += ('' if '\n\nСобранный сайт' in text else '\n\nСобранный сайт') + f'\n{title}: {clean(site[k], 300)}'
+    if clean(b.get('source'), 80): text += '\n\nОткуда пришёл: ' + clean(b['source'], 80)
+    if not team(text): raise Fail(502, 'Не получилось отправить заявку.')
+    return {'ok': True}
+
 class Web(BaseHTTPRequestHandler):
     server_version, sys_version, timeout = 'angar', '', 30
     def log_message(self, *a): pass
@@ -304,13 +314,15 @@ class Web(BaseHTTPRequestHandler):
         self.end_headers(); self.wfile.write(raw)
     def run(self, body):
         try:
-            if self.path.split('?')[0] != '/api/razgovor': raise Fail(404, 'Нет такой страницы.')
+            where = self.path.split('?')[0]
+            if where != '/api/razgovor' and not (body and where == '/api/lead'): raise Fail(404, 'Нет такой страницы.')
             key, ip = self.headers.get('X-Talk', ''), self.headers.get('X-Real-IP', '-')
-            if not KEY: return self.answer(200, {'off': True})
-            if not body: return self.answer(200, view(load(key), key) if key else view())
+            if not KEY and where != '/api/lead': return self.answer(200, {'off': True, 'contacts': bool(_tg['chat'])})
+            if not body: return self.answer(200, view(load(key) if key else None))
             size = int(self.headers.get('Content-Length') or 0)
             if not 0 < size <= 16000 or 'json' not in self.headers.get('Content-Type', ''): raise Fail(400, 'Непонятный запрос.')
-            b = json.loads(self.rfile.read(size)); self.answer(200, post(b if isinstance(b, dict) else {}, key, ip))
+            b = json.loads(self.rfile.read(size)); b = b if isinstance(b, dict) else {}
+            self.answer(200, lead(b, ip) if where == '/api/lead' else post(b, key, ip))
         except Fail as e: self.answer(e.code, {'error': str(e)})
         except ValueError: self.answer(400, {'error': 'Непонятный запрос.'})
         except (BrokenPipeError, ConnectionError, TimeoutError): pass
@@ -349,6 +361,7 @@ if __name__ == '__main__':
     if what == 'check': check()
     elif what == 'tgcheck': tgcheck()
     elif what == 'tgstatus': tg_load(); print('linked' if _tg['chat'] else 'none')
+    elif what == 'tgtest': tg_load(); sys.exit(0 if team('Проверка связи: сайт обновлён, разборы и заявки приходят сюда.') else 'Проверочное сообщение в группу не ушло.')
     elif what == 'talks': talks()
     else:
         DIR.mkdir(parents=True, exist_ok=True); threading.Thread(target=sweep, daemon=True).start(); tg_load()

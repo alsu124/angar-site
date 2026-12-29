@@ -52,14 +52,15 @@ RestartSec=3
 WantedBy=multi-user.target
 U
 systemctl daemon-reload; systemctl enable -q angar-bot; systemctl restart angar-bot
-cat > "$SNIP" <<N
-location = /api/razgovor {
+rm -f "$SNIP"; for P in razgovor lead; do cat >> "$SNIP" <<N
+location = /api/$P {
   proxy_pass http://127.0.0.1:$PORT;
   proxy_set_header X-Real-IP \$remote_addr;
   proxy_read_timeout 180s;
   client_max_body_size 16k;
 }
 N
+done
 if ! grep -qF "$SNIP" "$CONF"; then
   cp "$CONF" "$CONF.bak"; sed -i "0,\#^ *root /var/www/$D;#s##&\n  include $SNIP;#" "$CONF"
   if ! grep -qF "$SNIP" "$CONF" || ! nginx -t -q; then mv "$CONF.bak" "$CONF"; echo "Не получилось подключить бота к nginx, настройка возвращена."; exit 1; fi
@@ -71,7 +72,7 @@ for i in $(seq 10); do sleep 1
   if curl -s --noproxy '*' -m 5 --resolve "$D:80:127.0.0.1" --resolve "$D:443:127.0.0.1" "$S://$D/api/razgovor" | grep -q '"hello"'; then
     A="http://$IP"; [ "$S" = https ] && A="https://$D"; echo "БОТ РАБОТАЕТ: $A/razbor/"
     if [ -n "$(get TG_TOKEN)" ]; then
-      if [ "$(TG_CODE="$(get TG_CODE)" python3 "$APP/bot.py" tgstatus)" = linked ]; then echo "Telegram: группа привязана, заявки приходят в неё."
+      if [ "$(TG_CODE="$(get TG_CODE)" python3 "$APP/bot.py" tgstatus)" = linked ]; then TG_TOKEN="$(get TG_TOKEN)" TG_CODE="$(get TG_CODE)" python3 "$APP/bot.py" tgtest && echo "Telegram: группа привязана, отправил в неё проверочное сообщение."
       else echo "Telegram: осталось привязать группу. Добавьте бота в группу команды и отправьте в ней:"; echo "/group $(get TG_CODE)"; fi; fi
     exit 0; fi; done
 echo "Бот не отвечает. Последние строки журнала:"; journalctl -u angar-bot -n 15 --no-pager; exit 1

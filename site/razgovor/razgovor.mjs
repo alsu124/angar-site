@@ -10,18 +10,15 @@ function stop(text){ count.textContent = ''; main.replaceChildren(el('h1', {text
 /* с сайта ключ выдаёт сервер, он остаётся в адресе этой вкладки: страницу можно обновить */
 async function begin(){ if (key) return call({act:'start', consent:true}); let source = ''; try { source = sessionStorage.getItem('from') || ''; } catch {}
   const r = await call({act:'new', consent:true, source}); key = r.key; history.replaceState(null, '', '#' + key); return call(); }
-const tgLink = (href, text) => el('a', {className:'btn ghost', href, target:'_blank', rel:'noopener', textContent:text});
-/* после разбора: заявка прямо здесь или разговор в Telegram. Обе кнопки есть, только когда у команды привязана группа */
+/* после разбора: заявка уходит в группу команды вместе с разбором, дальше команда пишет сама. Формы нет, пока группа не привязана */
 function contact(s){
   const acts = el('div', {className:'acts'}, el('button', {type:'button', className:'ghost', textContent:'Сохранить или распечатать', onclick(){ print(); }}), el('a', {href:ROOT + 'razbor/', textContent:'Вернуться на сайт'}));
-  if (s.contacts === false) return acts;
-  if (s.sent) return el('div', {}, el('section', {className:'contact', role:'status'}, el('h2', {textContent:'Заявка отправлена'}), el('p', {textContent:'Эксперт Ангара посмотрит разбор и свяжется с вами.'}), s.tg ? tgLink(s.tg, 'Написать в Telegram, если срочно') : null), acts);
-  const name = el('input', {id:'nm', maxLength:80, autocomplete:'name'}), tel = el('input', {id:'tel', maxLength:80, required:true, placeholder:'+7 … или @имя'}), err = el('p', {className:'err', role:'alert'}), go = el('button', {type:'submit', className:'main', textContent:'Отправить'});
-  const form = el('form', {hidden:true, noValidate:true, async onsubmit(e){ e.preventDefault(); go.disabled = true; err.textContent = ''; try { chat(await call({act:'contact', name:name.value, contact:tel.value}), '', true); } catch (x){ err.textContent = x.message; go.disabled = false; } }},
-    el('label', {htmlFor:'nm', textContent:'Как вас зовут'}), name, el('label', {htmlFor:'tel', textContent:'Телефон или Telegram'}), tel, err, go, el('p', {className:'dim', textContent:'Имя, контакт и разбор получит команда Ангара в Telegram.'}));
-  const open = el('button', {type:'button', className:'main', textContent:'Отправить заявку', ariaExpanded:'false', onclick(){ form.hidden = !form.hidden; open.ariaExpanded = String(!form.hidden); if (!form.hidden) name.focus(); }});
-  return el('div', {}, el('section', {className:'contact'}, el('h2', {textContent:'Обсудить разбор с экспертом'}), el('p', {textContent:'Эксперт Ангара посмотрит ваши ответы, уточнит детали и предложит, с чего начать. Это бесплатно.'}),
-    el('div', {className:'acts'}, open, s.tg ? tgLink(s.tg, 'Связаться с экспертом') : null), form), acts);
+  if (!s.contacts) return acts;
+  if (s.sent) return el('div', {}, el('section', {className:'contact', role:'status'}, el('h2', {textContent:'Заявка отправлена'}), el('p', {textContent:'Эксперт Ангара посмотрит разбор и сам напишет или позвонит вам.'})), acts);
+  const name = el('input', {id:'nm', maxLength:80, autocomplete:'name'}), tel = el('input', {id:'tel', maxLength:80, required:true, placeholder:'+7 … или @имя'}), err = el('p', {className:'err', role:'alert'}), go = el('button', {type:'submit', className:'main', textContent:'Отправить заявку'});
+  return el('div', {}, el('form', {className:'contact', noValidate:true, async onsubmit(e){ e.preventDefault(); go.disabled = true; err.textContent = ''; try { chat(await call({act:'contact', name:name.value, contact:tel.value}), '', true); } catch (x){ err.textContent = x.message; go.disabled = false; } }},
+    el('h2', {textContent:'Связаться с экспертом'}), el('p', {textContent:'Оставьте контакт, и эксперт Ангара сам свяжется с вами: уточнит детали и предложит, с чего начать. Это бесплатно, разбор отправим вместе с заявкой.'}),
+    el('label', {htmlFor:'nm', textContent:'Как вас зовут'}), name, el('label', {htmlFor:'tel', textContent:'Телефон или Telegram'}), tel, err, go), acts);
 }
 
 function hello(s){
@@ -29,7 +26,7 @@ function hello(s){
   const go = el('button', {type:'button', textContent:'Начать разговор', async onclick(){ if (!ok.checked){ err.textContent = 'Поставьте отметку о согласии.'; return; } go.disabled = true; try { chat(await begin()); } catch (e){ err.textContent = e.message; go.disabled = false; } }});
   main.replaceChildren(el('h1', {textContent:'Расскажите, как устроена ваша работа'}), el('p', {textContent:s.hello}),
     el('p', {className:'dim', textContent:'Ответы увидит команда Ангара. Не пишите пароли, номера документов и карт, имена и телефоны ваших клиентов.'}),
-    el('label', {className:'check'}, ok, el('span', {}, 'Согласен на ', el('a', {href:ROOT + 'soglasie/', target:'_blank', textContent:'обработку персональных данных'}), s.where ? ' и передачу ответов нейросети' : '')), err, el('div', {className:'acts'}, go), s.expert ? el('p', {className:'dim'}, 'Удобнее поговорить с человеком? ', el('a', {href:s.expert, target:'_blank', rel:'noopener', textContent:'Связаться с экспертом'})) : '');
+    el('label', {className:'check'}, ok, el('span', {}, 'Согласен на ', el('a', {href:ROOT + 'soglasie/', target:'_blank', textContent:'обработку персональных данных'}), s.where ? ' и передачу ответов нейросети' : '')), err, el('div', {className:'acts'}, go), s.contacts ? el('p', {className:'dim'}, 'Удобнее поговорить с человеком? ', expert('Связаться с экспертом')) : '');
 }
 function chat(s, draft = '', stay = false){
   const asked = s.msgs.filter(m => m.who === 'agent' && !m.end).length; count.textContent = s.done ? 'Готово' : `Вопрос ${asked}, всего до ${s.max}`;
