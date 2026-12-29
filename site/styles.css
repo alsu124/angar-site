@@ -499,3 +499,21 @@ blockquote{margin:24px 0 16px;font-family:var(--display);font-size:23px;line-hei
 .sdoc.safe mark{background:var(--sand-dim);color:transparent;user-select:none}
 @media(max-width:900px){.next2.mini{padding:30px 20px 26px} .mini .pane{min-height:0}}
 @media (prefers-reduced-motion: reduce){.voice.in .wave i{animation:none}}
+/* поисковик-агрегатор */
+.find2-kinds{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.find2-kinds button{display:flex;flex-direction:column;gap:4px;min-height:76px;padding:16px 18px;text-align:left;background:var(--ink-3);color:var(--sand-dim);border:1px solid rgba(234,225,210,.24);border-radius:3px;font-size:13px;line-height:1.35;cursor:pointer;transition:background .3s,border-color .3s}
+.find2-kinds b{font-size:16px}
+.find2-kinds button:hover,.find2-want button:hover{border-color:var(--amber-lo)}
+.find2-kinds [aria-pressed="true"],.find2-want [aria-pressed="true"]{background:rgba(224,162,87,.2);border-color:var(--amber);color:var(--sand)}
+.flow.two{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}
+.find2-want{display:flex;flex-wrap:wrap;gap:8px}
+.find2-want button{min-height:44px;padding:8px 16px;background:none;color:var(--sand);border:1px solid rgba(234,225,210,.24);border-radius:22px;font-size:13.5px;cursor:pointer;transition:background .3s,border-color .3s}
+.find2-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;position:relative}
+.find2-list li{padding:13px 16px 14px;background:var(--ink-2);border:1px solid var(--line);border-radius:3px;transition:border-color .4s,background .4s}
+.find2-list .best{border-color:var(--amber);background:#2a2013}
+.find2-list div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 16px;font-size:15px}
+.find2-list .cost{font-variant-numeric:tabular-nums;white-space:nowrap} .find2-list .best .cost{color:var(--amber)}
+.find2-list p{display:flex;flex-wrap:wrap;gap:2px 16px;margin-top:5px;font-size:13px;line-height:1.5;color:var(--sand-dim)}
+.find2-why{font-size:14px;line-height:1.5;min-height:3em}
+@media(max-width:900px){.flow.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.find2-kinds button{padding:14px} .find2-kinds b{font-size:15px}}

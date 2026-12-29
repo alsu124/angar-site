@@ -1254,13 +1254,54 @@
       h('div', {className:'next2-foot'}, h(Link, {className:'btn', href:'/#zayavka', go:props.go, topic:'Хочу так же: ' + x.repeat}, 'Хочу так же')));
   }
 
+  /* поисковик: выбираешь нишу и что важнее, варианты меняются местами */
+  function FindCase(props){
+    const c = FIND_CASE, box = useRef(null), list = useRef(null), was = useRef({}), last = c.steps.length, play = usePlay(box, last), n = play.n;
+    const [kind, setKind] = useState(0), [want, setWant] = useState(0), k = c.kinds[kind], w = k.want[want];
+    const at = function(i){ return ' rise' + (n >= i ? ' in' : ''); }, show = function(){ play.setAuto(false); play.setN(last); };
+    /* запоминаем, где стояла карточка, и плавно ведём её на новое место */
+    useLayoutEffect(function(){
+      const now = {};
+      [].forEach.call(list.current.children, function(e){
+        const id = e.getAttribute('data-id'), y = now[id] = e.offsetTop, from = was.current[id];
+        if (from !== undefined && from !== y && !play.calm && e.animate) e.animate([{transform:'translateY(' + (from - y) + 'px)'}, {transform:'none'}], {duration:450, easing:'cubic-bezier(.2,.7,.2,1)'});
+      });
+      was.current = now;
+    }, [kind, want]);
+    return h('article', {className:'next2 find2', id:props.embedded ? undefined : 'poiskovik'},
+      h('div', {className:'next2-top'},
+        h('div', null, h('p', {className:'label'}, c.label), h('h3', null, c.title), h('p', {className:'next2-lead'}, c.text)),
+        h('div', {className:'find2-kinds', role:'group', 'aria-label':'Ниша'}, c.kinds.map(function(x, i){
+          return h('button', {type:'button', key:x.name, 'aria-pressed':i === kind, onClick:function(){ was.current = {}; setKind(i); setWant(0); show(); }}, h('b', null, x.name), h('span', null, x.who)); }))),
+      h('div', {className:'next2-ba'}, h('p', {className:'dim'}, h('b', null, 'Сейчас. '), k.was), h('p', null, h('b', null, 'Станет. '), k.will)),
+      h('ol', {className:'next2-steps', style:{'--done':n ? (n - 1) / (last - 1) : 0}}, c.steps.map(function(s, i){
+        return h('li', {key:s, className:(n > i ? 'in' : '') + (n === i + 1 ? ' live' : '')},
+          h('button', {type:'button', 'aria-current':n === i + 1 ? 'step' : undefined, onClick:function(){ play.setAuto(false); play.setN(i + 1); }}, h('i', {'aria-hidden':true}, i + 1), s)); })),
+      h('div', {className:'flow two', ref:box},
+        h('div', {className:'pane' + (n < 4 ? ' live' : '')}, h('p', {className:'pane-h'}, h('b', null, 'Поиск'), 'по всем источникам сразу'),
+          h('p', {className:'msg mine' + at(1)}, h('small', null, 'Запрос'), k.ask),
+          k.from.map(function(f, i){ return h('p', {key:f[0], className:'srow' + at(2), style:{'--i':i}}, h('span', null, f[0]), h('b', null, f[1])); }),
+          h('p', {className:'smark ok' + at(3)}, k.total)),
+        h('div', {className:'pane' + (n >= 4 ? ' live' : '')}, h('p', {className:'pane-h'}, h('b', null, 'Подбор'), 'что для вас важнее?'),
+          h('div', {className:'find2-want', role:'group', 'aria-label':'Что важнее'}, k.want.map(function(x, i){
+            return h('button', {type:'button', key:x[0], 'aria-pressed':i === want, onClick:function(){ setWant(i); show(); }}, x[0]); })),
+          h('ol', {className:'find2-list' + at(4), ref:list}, w[1].split('').map(function(id, i){ const x = k.items[id];
+            return h('li', {key:kind + id, 'data-id':id, className:i ? '' : 'best'},
+              h('div', null, h('b', null, x[0]), h('b', {className:'cost'}, x[1])),
+              h('p', null, x.slice(2).map(function(t){ return h('span', {key:t}, t); }))); })),
+          h('p', {className:'find2-why' + at(4), role:play.n >= last ? 'status' : undefined}, h('b', null, 'Почему первый: '), w[2]))),
+      h('div', {className:'next2-foot'},
+        h('p', {className:'dim'}, 'Лоты, детали и цены на схеме вымышленные.'),
+        h(Link, {className:'btn', href:'/#zayavka', go:props.go, topic:'Хочу поисковик для своей ниши. Пример: ' + k.name.toLowerCase()}, 'Хочу такой поисковик')));
+  }
+
   function Examples(props){
     return h('section', {className:'section', id:props.embedded ? 'klienty-spisok' : 'primery', style:props.embedded ? {paddingTop:0} : null}, h('div', {className:'wrap'},
       SectionHead('Наши клиенты', 'Что уже работает у наших клиентов', 'Услуги, торговля, обучение, работа команд. Каждое решение можно повторить и адаптировать под ваш бизнес.'),
       h('div', {className:'cases2 dense'}, h(TopCase, {go:props.go}), EXAMPLES.map(function(x){
         const card = h(MiniCase, {key:x.title, x:x, go:props.go});
         return x.next ? h(Fragment, {key:x.title}, card, h(NextCase, {go:props.go, embedded:props.embedded})) : card;
-      })),
+      }), h(FindCase, {go:props.go, embedded:props.embedded})),
       h('p', {className:'draft'}, 'Сообщения, названия и цифры на схемах вымышленные.'),
       REVIEWS.length ? h('div', {className:'reviews'},
         h('h3', null, 'Отзывы клиентов'),
