@@ -12,7 +12,9 @@ async function begin(){ if (key) return call({act:'start', consent:true}); let s
   const r = await call({act:'new', consent:true, source}); key = r.key; history.replaceState(null, '', '#' + key); return call(); }
 function contact(s){
   /* contacts:false — сервер контакты не собирает, поэтому ничего не обещаем и даём сохранить разбор */
-  if (s.contacts === false) return el('div', {className:'acts'}, el('button', {type:'button', textContent:'Сохранить или распечатать', onclick(){ print(); }}), el('a', {href:ROOT + 'razbor/', textContent:'Вернуться на сайт'}));
+  if (s.contacts === false) return el('div', {}, s.tg ? el('section', {className:'contact'}, el('h2', {textContent:'Разобрать с живым экспертом'}),
+      el('p', {textContent:'Эксперт Ангара посмотрит ваши ответы, уточнит детали и предложит, с чего начать. Откроется Telegram: нажмите «Старт», и разбор придёт нашей команде.'}),
+      el('a', {className:'btn', href:s.tg, target:'_blank', rel:'noopener', textContent:'Разобрать с живым экспертом'})) : null, el('div', {className:'acts'}, el('button', {type:'button', textContent:'Сохранить или распечатать', onclick(){ print(); }}), el('a', {href:ROOT + 'razbor/', textContent:'Вернуться на сайт'})));
   if (!s.guest) return el('p', {textContent:s.sent ? 'Спасибо! Контакт получили, эксперт свяжется с вами.' : 'Мы свяжемся с вами, чтобы обсудить разбор.'});
   const name = el('input', {id:'nm', maxLength:80, autocomplete:'name'}), tel = el('input', {id:'tel', maxLength:80, placeholder:'+7 … или @имя'}), err = el('p', {className:'err', role:'alert'}), go = el('button', {type:'submit', textContent:'Получить полный разбор'});
   return el('form', {className:'contact', async onsubmit(e){ e.preventDefault(); go.disabled = true; err.textContent = ''; try { chat(await call({act:'contact', name:name.value, contact:tel.value})); } catch (x){ err.textContent = x.message; go.disabled = false; } }},
