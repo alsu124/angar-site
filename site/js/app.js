@@ -1156,7 +1156,7 @@
     const at = function(k){ return n >= k ? ' in' : ''; }, live = function(){ return [].slice.call(arguments).indexOf(n) >= 0 ? ' live' : ''; };
     return h('article', {className:'next2', id:props.embedded ? undefined : 'zakupki'},
       h('div', {className:'next2-top'},
-        h('div', null, h('p', {className:'label'}, c.label), h('h3', null, c.title), h('p', {className:'next2-lead'}, c.text)),
+        h('div', null, h('h3', null, c.title), h('p', {className:'next2-lead'}, c.text)),
         h('dl', {className:'next2-facts'}, c.facts.map(function(f){ return h('div', {key:f[1]}, h('dt', null, f[1]), h('dd', null, f[0])); }))),
       h('div', {className:'next2-ba'},
         h('p', {className:'dim'}, h('b', null, 'Сейчас. '), c.was),
