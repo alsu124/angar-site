@@ -393,7 +393,9 @@
 
   /* два пути: разобрать здесь с ИИ или сразу к человеку. Прежние шесть вопросов с ценой остаются третьей ссылкой */
   function RazborPage(props){
-    const [quiz, setQuiz] = useState(false);
+    const [quiz, setQuiz] = useState(false), [bot, setBot] = useState(LEADS);
+    /* диалог с ИИ показываем только там, где отвечает его сервер */
+    useEffect(function(){ fetch('/api/razgovor').then(function(r){ return r.ok ? r.json() : null; }).then(function(s){ if (s && s.msgs && !s.off) setBot(true); }, function(){}).catch(function(){}); }, []);
     if (quiz) return h(Razbor, {go:props.go, back:function(){ setQuiz(false); }});
     const start = function(){ setQuiz(true); };
     return h('div', {className:'page'}, h('div', {className:'wrap'},
@@ -402,12 +404,12 @@
       h('p', {className:'sub'}, 'Выбери, как удобнее. Оба варианта бесплатные.'),
       h('div', {className:'formats'},
         h('div', {className:'fmt hot'}, h('p', {className:'label'}, 'Прямо сейчас'), h('h3', null, 'Разбор здесь, с ИИ'),
-          h('p', {className:'dim'}, LEADS ? 'ИИ-помощник задаст до 14 коротких вопросов о работе и сразу покажет, что можно автоматизировать.' : 'Шесть вопросов о деле. В конце увидишь варианты решений, примерную цену и сроки.'),
-          LEADS ? h('a', {className:'btn', href:BASE + '/razgovor/'}, 'Начать разбор') : h('button', {type:'button', className:'btn', onClick:start}, 'Начать разбор')),
+          h('p', {className:'dim'}, bot ? 'ИИ-помощник задаст до 14 коротких вопросов о работе и сразу покажет, что можно автоматизировать.' : 'Шесть вопросов о деле. В конце увидишь варианты решений, примерную цену и сроки.'),
+          bot ? h('a', {className:'btn', href:BASE + '/razgovor/'}, 'Начать разбор') : h('button', {type:'button', className:'btn', onClick:start}, 'Начать разбор')),
         h('div', {className:'fmt'}, h('p', {className:'label'}, 'С человеком'), h('h3', null, 'Связаться с экспертом'),
           h('p', {className:'dim'}, 'Оставь контакт. Эксперт Ангара созвонится, расспросит о деле и предложит, с чего начать.'),
           h(Link, {className:'btn ghost', href:'/#zayavka', go:props.go, topic:'Разбор бизнеса с экспертом. Моё дело: '}, 'Связаться с экспертом'))),
-      LEADS ? h('p', {className:'dim', style:{marginTop:'24px'}}, 'Нужна только примерная цена? ', h('button', {type:'button', className:'back', style:{display:'inline', margin:0}, onClick:start}, 'Ответь на шесть вопросов')) : null));
+      bot ? h('p', {className:'dim', style:{marginTop:'24px'}}, 'Нужна только примерная цена? ', h('button', {type:'button', className:'back', style:{display:'inline', margin:0}, onClick:start}, 'Ответь на шесть вопросов')) : null));
   }
   function Razbor(props){
     const [n, setN] = useState(0);
