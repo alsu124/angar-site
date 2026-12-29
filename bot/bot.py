@@ -262,7 +262,7 @@ def from_person(m):
     elif not often((uid, 'ack'), 6 * 3600): reply('Передали команде. Ответим здесь, в этом чате.')
 
 def from_group(m):
-    chat, text = m['chat']['id'], clean(m.get('text'), 200); got = re.fullmatch(r'/group(?:@\w+)? +(\d{8})', text)
+    chat, text = m['chat']['id'], clean(m.get('text'), 200); got = re.fullmatch(r'/(?:group|start)(?:@\w+)? +(\d{8})', text)      # /start приходит, когда бота добавили по ссылке из консоли
     if m.get('migrate_to_chat_id') and chat == _tg['chat']: return tg_save(chat=m['migrate_to_chat_id'])
     if got and TG_CODE and not _tg['chat']:
         limit('group', 'code', 20)
@@ -281,11 +281,14 @@ def tg_loop():
     while True:
         try:
             if not _tg['name']: tg('deleteWebhook'); _tg['name'] = tg('getMe')['username']; log('Telegram: @' + _tg['name'], 'группа есть' if _tg['chat'] else 'группа не привязана')
-            for u in tg('getUpdates', offset=offset, timeout=50, allowed_updates=['message']):
-                offset = u['update_id'] + 1; m = u.get('message')
+            for u in tg('getUpdates', offset=offset, timeout=50, allowed_updates=['message', 'my_chat_member']):
+                offset = u['update_id'] + 1; m = u.get('message'); a = u.get('my_chat_member')
                 try:
                     if m and m['chat']['type'] == 'private': from_person(m)
                     elif m and m['chat']['type'] in ('group', 'supergroup'): from_group(m)
+                    elif a and a['chat']['type'] in ('group', 'supergroup') and a['new_chat_member']['status'] in ('member', 'administrator') and not _tg['chat'] and not often((a['chat']['id'], 'hello'), 600):
+                        # обычные команды в группе Telegram отдаёт только тому боту, который писал последним, поэтому здороваемся сами
+                        tg('sendMessage', chat_id=a['chat']['id'], text=f'Я здесь. Чтобы заявки с сайта приходили в эту группу, отправьте сюда команду с кодом из консоли сервера: /group@{_tg["name"]} и восемь цифр.')
                 except (Fail, OSError, ValueError, KeyError, TypeError) as e: log('Telegram, сообщение:', type(e).__name__, e if isinstance(e, Fail) else '')
         except Fail as e: log('Telegram:', e.code, e); time.sleep(300 if e.code in (401, 404) else 10)
         except (OSError, ValueError, KeyError) as e: log('Telegram:', type(e).__name__); time.sleep(10)
@@ -361,6 +364,7 @@ if __name__ == '__main__':
     if what == 'check': check()
     elif what == 'tgcheck': tgcheck()
     elif what == 'tgstatus': tg_load(); print('linked' if _tg['chat'] else 'none')
+    elif what == 'tgname': print(tg('getMe')['username'])
     elif what == 'tgtest': tg_load(); sys.exit(0 if team('Проверка связи: сайт обновлён, разборы и заявки приходят сюда.') else 'Проверочное сообщение в группу не ушло.')
     elif what == 'talks': talks()
     else:

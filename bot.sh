@@ -71,8 +71,14 @@ IP="$(ip -4 route get 1.1.1.1 | grep -oP 'src \K[0-9.]+')"; S=http; [ -d "/etc/l
 for i in $(seq 10); do sleep 1
   if curl -s --noproxy '*' -m 5 --resolve "$D:80:127.0.0.1" --resolve "$D:443:127.0.0.1" "$S://$D/api/razgovor" | grep -q '"hello"'; then
     A="http://$IP"; [ "$S" = https ] && A="https://$D"; echo "БОТ РАБОТАЕТ: $A/razbor/"
-    if [ -n "$(get TG_TOKEN)" ]; then
-      if [ "$(TG_CODE="$(get TG_CODE)" python3 "$APP/bot.py" tgstatus)" = linked ]; then TG_TOKEN="$(get TG_TOKEN)" TG_CODE="$(get TG_CODE)" python3 "$APP/bot.py" tgtest && echo "Telegram: группа привязана, отправил в неё проверочное сообщение."
-      else echo "Telegram: осталось привязать группу. Добавьте бота в группу команды и отправьте в ней:"; echo "/group $(get TG_CODE)"; fi; fi
+    if [ -z "$(get TG_TOKEN)" ]; then echo "Telegram: КЛЮЧ НЕ ВВЕДЁН, заявки никуда не приходят. Запустите команду ещё раз и вставьте ключ от @BotFather."; exit 0; fi
+    export TG_TOKEN="$(get TG_TOKEN)" TG_CODE="$(get TG_CODE)"; linked(){ [ "$(python3 "$APP/bot.py" tgstatus)" = linked ]; }
+    if ! linked; then N="$(python3 "$APP/bot.py" tgname)"
+      echo; echo "ОСТАЛОСЬ ПРИВЯЗАТЬ ГРУППУ. Откройте ссылку и выберите группу команды:"; echo "https://t.me/$N?startgroup=$TG_CODE"
+      echo "Если бот уже в группе, отправьте в неё одну строку (с именем бота, иначе он её не увидит):"; echo "/group@$N $TG_CODE"
+      echo; echo "Жду до 5 минут, консоль не закрывайте…"
+      for w in $(seq "${WAIT:-100}"); do linked && break; sleep 3; done; fi
+    if linked; then python3 "$APP/bot.py" tgtest && echo "Telegram: ГРУППА ПРИВЯЗАНА, отправил в неё «Проверка связи»."
+    else echo "Группа пока не привязана. Отправить строку можно и позже, бот её ждёт. Журнал бота:"; journalctl -u angar-bot -n 8 --no-pager -o cat || true; fi
     exit 0; fi; done
 echo "Бот не отвечает. Последние строки журнала:"; journalctl -u angar-bot -n 15 --no-pager; exit 1
