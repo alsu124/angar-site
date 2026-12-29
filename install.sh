@@ -41,8 +41,8 @@ if [ ! -d "/etc/letsencrypt/live/$D" ]; then
   T="$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')"; echo "$T" > "$WWW/angar-check.txt"
   GOT="$(curl -s --noproxy '*' -m 10 "http://$D/angar-check.txt" || true)"; rm -f "$WWW/angar-check.txt"
   if [ "$GOT" != "$T" ]; then
-    echo "Домен $D ведёт не на этот сервер, а на: $(getent ahostsv4 "$D" | awk '{print $1}' | sort -u | xargs)"
-    echo "Файлы на месте, HTTPS не включаю. Исправьте A-запись домена и запустите ещё раз."; exit 1; fi
+    echo "Готово: сайт обновлён и открывается по адресу http://$(ip -4 route get 1.1.1.1 | grep -oP 'src \K[0-9.]+')/"
+    echo "Домен $D пока ведёт не на этот сервер, поэтому HTTPS не включаю."; exit 0; fi
   command -v certbot >/dev/null || DEBIAN_FRONTEND=noninteractive apt-get install -y -q certbot python3-certbot-nginx
   W=(); getent hosts "www.$D" >/dev/null && W=(-d "www.$D")
   certbot --nginx -d "$D" "${W[@]}" --non-interactive --agree-tos --register-unsafely-without-email --redirect \
