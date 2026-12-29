@@ -1186,11 +1186,47 @@
           h(Link, {className:'btn', href:'/#zayavka', go:props.go, topic:'Хочу так же: ' + c.repeat}, 'Хочу такого агента'))));
   }
 
+  /* главный пример: задача руководителя расходится от агентов к сайту, SEO, CRM, рекламе и заявкам */
+  function TopCase(props){
+    const c = TOP_CASE, box = useRef(null), calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches || !window.IntersectionObserver;
+    const [k, setK] = useState(0), [auto, setAuto] = useState(false), x = c.asks[k];
+    useEffect(function(){
+      if (calm) return;
+      const io = new IntersectionObserver(function(e){ if (e[0].isIntersecting){ io.disconnect(); setAuto(true); } }, {threshold:.5});
+      io.observe(box.current);
+      return function(){ io.disconnect(); };
+    }, []);
+    useEffect(function(){
+      if (!auto || k >= c.asks.length - 1) return;
+      const t = setTimeout(function(){ setK(k + 1); }, 3200);
+      return function(){ clearTimeout(t); };
+    }, [k, auto]);
+    const lit = function(i){ return x.on.indexOf(i) >= 0 ? ' lit' : ''; }, step = 100 / c.nodes.length;
+    return h('article', {className:'next2 top2'},
+      h('div', {className:'next2-top'},
+        h('div', null, h('p', {className:'label'}, c.label), h('h3', null, c.title), h('p', {className:'next2-lead'}, c.text)),
+        h('div', {className:'without'}, h('p', {className:'dim'}, 'Отдельно больше не нужны'), h('ul', null, c.without.map(function(w){ return h('li', {key:w}, w); })))),
+      h('div', {className:'next2-ba three'},
+        h('p', {className:'dim'}, h('b', null, 'Было. '), c.was), h('p', {className:'dim'}, h('b', null, 'Сделали. '), c.did), h('p', null, h('b', null, 'Стало. '), c.now)),
+      h('div', {className:'hub2', ref:box},
+        h('p', {className:'dim hub2-h', id:'hub2-h'}, 'Руководитель пишет обычными словами. Нажмите на задачу:'),
+        h('div', {className:'hub2-asks', role:'group', 'aria-labelledby':'hub2-h'}, c.asks.map(function(q, i){
+          return h('button', {type:'button', key:q.q, 'aria-pressed':i === k, onClick:function(){ setAuto(false); setK(i); }}, q.q); })),
+        h('div', {className:'hub2-core'}, h('b', null, 'ИИ-агенты'), h('p', {key:k, role:auto ? undefined : 'status'}, x.a)),
+        h('svg', {className:'hub2-lines', viewBox:'0 0 100 40', preserveAspectRatio:'none', 'aria-hidden':true}, c.nodes.map(function(n, i){
+          const to = step * (i + .5);
+          return h('path', {key:n[0], className:lit(i).trim(), d:'M50 0 C50 24 ' + to + ' 14 ' + to + ' 40', vectorEffect:'non-scaling-stroke'}); })),
+        h('ul', {className:'hub2-nodes'}, c.nodes.map(function(n, i){ return h('li', {key:n[0], className:lit(i).trim()}, h('b', null, n[0]), h('span', null, n[1])); }))),
+      h('div', {className:'next2-foot'},
+        h('p', {className:'dim'}, 'Задачи на схеме — примеры.'),
+        h(Link, {className:'btn', href:'/#zayavka', go:props.go, topic:'Хочу так же: ' + c.repeat}, 'Хочу так же')));
+  }
+
   function Examples(props){
     const [open, setOpen] = useState(-1);
     return h('section', {className:'section', id:props.embedded ? 'klienty-spisok' : 'primery', style:props.embedded ? {paddingTop:0} : null}, h('div', {className:'wrap'},
       SectionHead('Наши клиенты', 'Что уже работает у наших клиентов', 'Производство, услуги, торговля, обучение. Каждое решение можно повторить и адаптировать под ваш бизнес.'),
-      h('div', {className:'cases2 dense'}, EXAMPLES.map(function(x, i){
+      h('div', {className:'cases2 dense'}, h(TopCase, {go:props.go}), EXAMPLES.map(function(x, i){
         const on = open === i;
         const card = h('article', {className:'case2' + (on ? ' on' : '') + (x.next ? ' has-next' : ''), key:x.title},
           h('p', {className:'label'}, x.area),
