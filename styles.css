@@ -399,8 +399,8 @@ blockquote{margin:24px 0 16px;font-family:var(--display);font-size:23px;line-hei
 @media (min-width:900px){.ladder{grid-template-columns:repeat(6,1fr)}.ladder .fmt{grid-column:span 2}.ladder .fmt:nth-child(n+4){grid-column:span 3}}
 @media (min-width:600px) and (max-width:899px){.ladder{grid-template-columns:1fr 1fr}.ladder .fmt:last-child{grid-column:1/-1}}
 /* продолжение примера: широкий блок со схемой под карточкой, dense поднимает следующую карточку в пустое место */
-.cases2.dense{grid-auto-flow:row dense}
-.has-next{border-top-color:var(--amber)}
+.cases2.dense{grid-auto-flow:row dense;grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:900px){.cases2.dense{grid-template-columns:minmax(0,1fr)}}
 .next2{grid-column:1/-1;min-width:0;padding:44px 40px 36px;border-top:1px solid var(--amber);background:radial-gradient(ellipse at 50% 0%,rgba(224,162,87,.13),transparent 62%),var(--ink-2);display:flex;flex-direction:column;gap:30px;font-size:14px;font-weight:300}
 .next2 b{font-weight:600;color:var(--sand)}
 .next2 .label{color:var(--amber)}
@@ -478,5 +478,24 @@ blockquote{margin:24px 0 16px;font-family:var(--display);font-size:23px;line-hei
   .hub2-nodes{grid-template-columns:repeat(6,1fr);gap:8px} .hub2-nodes li{grid-column:span 2;padding:12px 6px} .hub2-nodes li:nth-child(-n+2){grid-column:span 3}
 }
 @media (prefers-reduced-motion: reduce){.hub2-core p,.hub2-lines .lit{animation:none}}
-/* семь обычных карточек: последняя на всю ширину, чтобы не стояла одна */
-.cases2.dense>.case2:last-child{grid-column:1/-1}
+/* обычный пример: половина ширины, один экран со сценой */
+.next2.mini{grid-column:auto;padding:34px 30px 30px;gap:24px}
+.mini h3{font-size:clamp(26px,2.6vw,34px);margin:12px 0 0}
+.mini-ba{display:flex;flex-direction:column;gap:10px}
+.mini .next2-steps{grid-template-columns:repeat(3,1fr);margin:auto 0 -4px;padding-top:4px}
+.mini .next2-steps::before,.mini .next2-steps::after{left:16.66%;width:66.66%;top:25px}
+.mini .pane{min-height:322px}
+.srow{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.srow b{text-align:right;font-variant-numeric:tabular-nums;color:var(--amber)}
+.smark{display:flex;gap:10px;align-items:flex-start;padding:10px 13px;border:1px solid var(--line);border-radius:3px;font-size:13.5px;line-height:1.45}
+.smark::before{content:'';flex:none;width:15px;height:15px;margin-top:2px;border:1px solid var(--amber);border-radius:3px}
+.smark.ok{border-color:var(--amber-lo)} .smark.ok::before{content:'✓';border:0;margin-top:0;color:var(--amber);font-weight:600;line-height:20px}
+.sbar{height:4px;background:var(--ink-3);border-radius:2px;overflow:hidden} .sbar i{display:block;height:100%;background:var(--amber);transform:scaleX(0);transform-origin:0 0;transition:transform 1s ease .4s} .sbar.in i{transform:none}
+.wave{display:flex;align-items:center;gap:3px;height:32px;margin-bottom:5px} .wave i{width:3px;border-radius:2px;background:var(--amber)}
+.voice.in .wave i{animation:wave2 1.1s ease-in-out 3 alternate} .voice.in .wave i:nth-child(3n){animation-delay:.2s} .voice.in .wave i:nth-child(3n+1){animation-delay:.4s}
+@keyframes wave2{50%{transform:scaleY(.45)}}
+.sdoc{padding:14px 16px;background:var(--ink-3);border-radius:3px;font-size:14.5px;line-height:1.9}
+.sdoc mark{padding:3px 5px;border-radius:2px;background:rgba(224,162,87,.2);color:var(--sand);transition:background .7s ease .2s,color .4s ease .2s}
+.sdoc.safe mark{background:var(--sand-dim);color:transparent;user-select:none}
+@media(max-width:900px){.next2.mini{padding:30px 20px 26px} .mini .pane{min-height:0}}
+@media (prefers-reduced-motion: reduce){.voice.in .wave i{animation:none}}

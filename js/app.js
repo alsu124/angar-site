@@ -1137,9 +1137,8 @@
       })));
   }
 
-  /* продолжение примера: заявка на глазах проходит путь от 1С до таблицы цен. Проигрывается один раз, шаги можно нажимать */
-  function NextCase(props){
-    const c = NEXT_CASE, box = useRef(null), last = c.steps.length;
+  /* шаги схемы: начинаются, когда схема видна, проигрываются один раз. Если человек отключил анимацию, сразу показан конец */
+  function usePlay(box, last){
     const calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches || !window.IntersectionObserver;
     const [n, setN] = useState(calm ? last : 0), [auto, setAuto] = useState(!calm);
     useEffect(function(){
@@ -1153,6 +1152,13 @@
       const t = setTimeout(function(){ setN(n + 1); }, n === 3 ? 2600 : 2000);
       return function(){ clearTimeout(t); };
     }, [n, auto]);
+    return {n:n, setN:setN, setAuto:setAuto, calm:calm};
+  }
+
+  /* продолжение примера: заявка на глазах проходит путь от 1С до таблицы цен. Проигрывается один раз, шаги можно нажимать */
+  function NextCase(props){
+    const c = NEXT_CASE, box = useRef(null), last = c.steps.length;
+    const play = usePlay(box, last), n = play.n, setN = play.setN, setAuto = play.setAuto, calm = play.calm;
     const at = function(k){ return n >= k ? ' in' : ''; }, live = function(){ return [].slice.call(arguments).indexOf(n) >= 0 ? ' live' : ''; };
     return h('article', {className:'next2', id:props.embedded ? undefined : 'zakupki'},
       h('div', {className:'next2-top'},
@@ -1222,23 +1228,38 @@
         h(Link, {className:'btn', href:'/#zayavka', go:props.go, topic:'Хочу так же: ' + c.repeat}, 'Хочу так же')));
   }
 
+  /* обычный пример: шаги и один экран, на котором появляются строки из scene */
+  const WAVE = [5,9,14,8,18,24,13,20,28,16,22,10,17,25,19,12,23,15,8,20,26,14,9,16,11,6];
+  function sceneLine(l, i, n){
+    const k = l[1], cls = ' rise' + (n >= l[0] ? ' in' : '');
+    if (k === 'me' || k === 'bot') return h('p', {key:i, className:'msg' + (k === 'me' ? ' mine' : '') + cls}, h('small', null, l[2]), l[3]);
+    if (k === 'row') return h('p', {key:i, className:'srow' + cls}, h('span', null, l[2]), h('b', null, l[3]));
+    if (k === 'ok' || k === 'todo') return h('p', {key:i, className:'smark ' + k + cls}, l[2]);
+    if (k === 'bar') return h('div', {key:i, className:'sbar' + cls, 'aria-hidden':true}, h('i', {style:{width:l[2] + '%'}}));
+    if (k === 'voice') return h('div', {key:i, className:'msg voice' + (l[2] ? ' mine' : '') + cls}, h('span', {className:'wave', 'aria-hidden':true}, WAVE.map(function(v, w){ return h('i', {key:w, style:{height:v}}); })), l[3]);
+    return h('p', {key:i, className:'sdoc' + (n >= 2 ? ' safe' : '') + cls}, l[2].map(function(t, w){ return typeof t === 'string' ? t : h('mark', {key:w}, t[0]); }));
+  }
+  function MiniCase(props){
+    const x = props.x, box = useRef(null), last = x.steps.length, play = usePlay(box, last), n = play.n;
+    return h('article', {className:'next2 mini'},
+      h('div', null, h('p', {className:'label'}, x.area), h('h3', null, x.title)),
+      h('div', {className:'mini-ba'},
+        h('p', {className:'dim'}, h('b', null, 'Было. '), x.was), h('p', {className:'dim'}, h('b', null, 'Сделали. '), x.did), h('p', null, h('b', null, 'Стало. '), x.now)),
+      h('ol', {className:'next2-steps', style:{'--done':n ? (n - 1) / (last - 1) : 0}}, x.steps.map(function(s, i){
+        return h('li', {key:s, className:(n > i ? 'in' : '') + (n === i + 1 ? ' live' : '')},
+          h('button', {type:'button', 'aria-current':n === i + 1 ? 'step' : undefined, onClick:function(){ play.setAuto(false); play.setN(i + 1); }}, h('i', {'aria-hidden':true}, i + 1), s)); })),
+      h('div', {className:'pane chat live', ref:box}, h('p', {className:'pane-h'}, h('b', null, x.app[0]), x.app[1]), x.scene.map(function(l, i){ return sceneLine(l, i, n); })),
+      h('div', {className:'next2-foot'}, h(Link, {className:'btn', href:'/#zayavka', go:props.go, topic:'Хочу так же: ' + x.repeat}, 'Хочу так же')));
+  }
+
   function Examples(props){
-    const [open, setOpen] = useState(-1);
     return h('section', {className:'section', id:props.embedded ? 'klienty-spisok' : 'primery', style:props.embedded ? {paddingTop:0} : null}, h('div', {className:'wrap'},
-      SectionHead('Наши клиенты', 'Что уже работает у наших клиентов', 'Производство, услуги, торговля, обучение. Каждое решение можно повторить и адаптировать под ваш бизнес.'),
-      h('div', {className:'cases2 dense'}, h(TopCase, {go:props.go}), EXAMPLES.map(function(x, i){
-        const on = open === i;
-        const card = h('article', {className:'case2' + (on ? ' on' : '') + (x.next ? ' has-next' : ''), key:x.title},
-          h('p', {className:'label'}, x.area),
-          h('h3', null, x.title),
-          h('p', {className:'dim'}, h('b', null, 'Было. '), x.was),
-          on ? h('p', {className:'dim'}, h('b', null, 'Сделали. '), x.did) : null,
-          h('p', null, h('b', null, 'Стало. '), x.now),
-          h('div', {className:'case2-foot'},
-            h('button', {type:'button', className:'more', 'aria-expanded':on, onClick:function(){ setOpen(on ? -1 : i); }}, on ? 'Свернуть' : 'Что сделали'),
-            h(Link, {href:'/#zayavka', go:props.go, topic:'Хочу так же: ' + x.repeat}, 'Хочу так же →')));
+      SectionHead('Наши клиенты', 'Что уже работает у наших клиентов', 'Услуги, торговля, обучение, работа команд. Каждое решение можно повторить и адаптировать под ваш бизнес.'),
+      h('div', {className:'cases2 dense'}, h(TopCase, {go:props.go}), EXAMPLES.map(function(x){
+        const card = h(MiniCase, {key:x.title, x:x, go:props.go});
         return x.next ? h(Fragment, {key:x.title}, card, h(NextCase, {go:props.go, embedded:props.embedded})) : card;
       })),
+      h('p', {className:'draft'}, 'Сообщения, названия и цифры на схемах вымышленные.'),
       REVIEWS.length ? h('div', {className:'reviews'},
         h('h3', null, 'Отзывы клиентов'),
         h('div', {className:'cases2'}, REVIEWS.map(function(r, i){
