@@ -10,13 +10,23 @@ function stop(text){ count.textContent = ''; main.replaceChildren(el('h1', {text
 /* с сайта ключ выдаёт сервер, он остаётся в адресе этой вкладки: страницу можно обновить */
 async function begin(){ if (key) return call({act:'start', consent:true}); let source = ''; try { source = sessionStorage.getItem('from') || ''; } catch {}
   const r = await call({act:'new', consent:true, source}); key = r.key; history.replaceState(null, '', '#' + key); return call(); }
+/* телефон целиком или имя в Telegram: +7 917 123-45-67, 8 917…, @ivan, t.me/ivan */
+function goodContact(v){
+  const tg = /(?:@|t\.me\/)[a-z]\w{3,31}(?!\w)/i, had = tg.test(v), rest = v.replace(/https?:\/\//i, '').replace(tg, '').replace(/^[\s,;\/]+|[\s,;\/]+$/g, '');
+  if (!rest) return had;
+  if (!/^\+?[\d\s().-]+$/.test(rest)) return false;
+  let d = rest.replace(/\D/g, ''); if (/^(\d)\1+$/.test(d.slice(-10))) return false;
+  if (rest[0] === '+' && d[0] !== '7') return d[0] !== '0' && d.length >= 10 && d.length <= 15;
+  if (d.length === 11 && /^[78]/.test(d)) d = d.slice(1);
+  return d.length === 10 && /^[3489]/.test(d);
+}
 /* после разбора: заявка уходит в группу команды вместе с разбором, дальше команда пишет сама. Формы нет, пока группа не привязана */
 function contact(s){
   const acts = el('div', {className:'acts'}, el('button', {type:'button', className:'ghost', textContent:'Сохранить или распечатать', onclick(){ print(); }}), el('a', {href:ROOT + 'razbor/', textContent:'Вернуться на сайт'}));
   if (!s.contacts) return acts;
   if (s.sent) return el('div', {}, el('section', {className:'contact', role:'status'}, el('h2', {textContent:'Заявка отправлена'}), el('p', {textContent:'Эксперт Ангара посмотрит разбор и сам напишет или позвонит вам.'})), acts);
   const name = el('input', {id:'nm', maxLength:80, autocomplete:'name'}), tel = el('input', {id:'tel', maxLength:80, required:true, placeholder:'+7 … или @имя'}), err = el('p', {className:'err', role:'alert'}), go = el('button', {type:'submit', className:'main', textContent:'Отправить заявку'});
-  return el('div', {}, el('form', {className:'contact', noValidate:true, async onsubmit(e){ e.preventDefault(); go.disabled = true; err.textContent = ''; try { chat(await call({act:'contact', name:name.value, contact:tel.value}), '', true); } catch (x){ err.textContent = x.message; go.disabled = false; } }},
+  return el('div', {}, el('form', {className:'contact', noValidate:true, async onsubmit(e){ e.preventDefault(); if (!goodContact(tel.value.trim())){ err.textContent = 'Проверьте контакт: нужен телефон целиком, например +7 917 123-45-67, или имя в Telegram, например @ivan.'; tel.focus(); return; } go.disabled = true; err.textContent = ''; try { chat(await call({act:'contact', name:name.value, contact:tel.value}), '', true); } catch (x){ err.textContent = x.message; go.disabled = false; } }},
     el('h2', {textContent:'Связаться с экспертом'}), el('p', {textContent:'Оставьте контакт, и эксперт Ангара сам свяжется с вами: уточнит детали и предложит, с чего начать. Это бесплатно, разбор отправим вместе с заявкой.'}),
     el('label', {htmlFor:'nm', textContent:'Как вас зовут'}), name, el('label', {htmlFor:'tel', textContent:'Телефон или Telegram'}), tel, err, go), acts);
 }

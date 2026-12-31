@@ -43,6 +43,19 @@ def clean(v, n):
 # ---------- нейросеть ----------
 _model, _slots = None, threading.BoundedSemaphore(8)
 
+BAD_CONTACT = 'Проверьте контакт: нужен телефон целиком, например +7 917 123-45-67, или имя в Telegram, например @ivan.'
+_TG = re.compile(r'(?:@|t\.me/)[a-z][a-z0-9_]{3,31}(?![a-z0-9_])', re.I)
+def good_contact(v):
+    """Телефон целиком или имя в Telegram. То же правило проверяют формы в app.js и razgovor.mjs."""
+    had = bool(_TG.search(v)); rest = _TG.sub('', re.sub(r'https?://', '', v, count=1, flags=re.I), count=1).strip(' ,;/')
+    if not rest: return had
+    if not re.fullmatch(r'\+?[0-9\s().-]+', rest): return False
+    d = re.sub(r'[^0-9]', '', rest)
+    if re.fullmatch(r'([0-9])\1+', d[-10:]): return False
+    if rest[0] == '+' and d[:1] != '7': return d[:1] != '0' and 10 <= len(d) <= 15
+    if len(d) == 11 and d[0] in '78': d = d[1:]
+    return len(d) == 10 and d[0] in '3489'
+
 def api(path, body=None, timeout=70):
     r = urllib.request.Request(URL + path, json.dumps(body).encode() if body else None, {'Authorization': 'Bearer ' + KEY, 'Content-Type': 'application/json'})
     with urllib.request.urlopen(r, timeout=timeout) as f: return json.load(f)
@@ -168,7 +181,7 @@ def post(b, key, ip):
             if t.get('asked'): return view(t)
             limit('lead', ip, 10)
             who = {'name': clean(b.get('name'), 80), 'contact': clean(b.get('contact'), 80)}
-            if not re.search(r'(\d\D*){10}|@\w{4}', who['contact']): raise Fail(400, 'Укажите телефон или имя в Telegram, например @ivan.')
+            if not good_contact(who['contact']): raise Fail(400, BAD_CONTACT)
             # имя и телефон на сервере не храним: они сразу уходят в группу
             if not team(f'НОВАЯ ЗАЯВКА с сайта\nИмя: {who["name"] or "не указано"}\nКонтакт: {who["contact"]}\n\n' + brief(t, path(key).stem)): raise Fail(502, 'Не получилось отправить заявку. Попробуйте ещё раз чуть позже.')
             t = {**t, 'asked': True}
@@ -297,7 +310,8 @@ def lead(b, ip):
     """Заявка из формы на сайте. На сервере не сохраняем: либо она ушла в группу, либо человек видит ошибку."""
     if clean(b.get('company'), 10): return {'ok': True}          # ловушка для спам-роботов: люди это поле не видят
     name, contact, task = clean(b.get('name'), 80), clean(b.get('contact'), 80), clean(b.get('task'), 2600)
-    if not name or len(contact) < 4 or b.get('consent') is not True: raise Fail(400, 'Заполните имя, контакт и согласие.')
+    if not name or not contact or b.get('consent') is not True: raise Fail(400, 'Заполните имя, контакт и согласие.')
+    if not good_contact(contact): raise Fail(400, BAD_CONTACT)
     if not _tg['chat']: raise Fail(503, 'Приём заявок не подключён.')
     limit('lead', ip, 10)
     text = f'НОВАЯ ЗАЯВКА с сайта\nИмя: {name}\nКонтакт: {contact}\nКто: {clean(b.get("who"), 80) or "не указано"}\n\n{task or "Задачу не описали."}'

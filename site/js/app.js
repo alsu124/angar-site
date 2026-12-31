@@ -409,7 +409,7 @@
         h('div', {className:'fmt'}, h('p', {className:'label'}, 'С человеком'), h('h3', null, 'Связаться с экспертом'),
           h('p', {className:'dim'}, 'Оставь контакт. Эксперт Ангара созвонится, расспросит о деле и предложит, с чего начать.'),
           h(Link, {className:'btn ghost', href:'/#zayavka', go:props.go, topic:'Разбор бизнеса с экспертом. Моё дело: '}, 'Связаться с экспертом'))),
-      bot ? h('p', {className:'dim', style:{marginTop:'24px'}}, 'Нужна только примерная цена? ', h('button', {type:'button', className:'back', style:{display:'inline', margin:0}, onClick:start}, 'Ответь на шесть вопросов')) : null));
+      bot ? h('p', {className:'dim', style:{marginTop:'24px'}}, 'Нужна только примерная цена? ', h('button', {type:'button', className:'btn ghost', style:{display:'block', marginTop:'12px'}, onClick:start}, 'Ответить на шесть вопросов')) : null));
   }
   function Razbor(props){
     const [n, setN] = useState(0);
@@ -848,6 +848,17 @@
       h('p', {style:{marginTop:'24px'}}, h(Link, {className:'btn', href:'/#zayavka', go:props.go, topic:'Хочу стать резидентом'}, 'Хочу в резиденты'), ' ', h(Link, {className:'btn ghost', href:'/lyudi/', go:props.go}, 'Кто уже здесь'))));
   }
 
+  /* телефон целиком или имя в Telegram: +7 917 123-45-67, 8 917…, @ivan, t.me/ivan */
+  function goodContact(v){
+    const tg = /(?:@|t\.me\/)[a-z]\w{3,31}(?!\w)/i, had = tg.test(v), rest = v.replace(/https?:\/\//i, '').replace(tg, '').replace(/^[\s,;\/]+|[\s,;\/]+$/g, '');
+    if (!rest) return had;
+    if (!/^\+?[\d\s().-]+$/.test(rest)) return false;
+    let d = rest.replace(/\D/g, ''); if (/^(\d)\1+$/.test(d.slice(-10))) return false;
+    if (rest[0] === '+' && d[0] !== '7') return d[0] !== '0' && d.length >= 10 && d.length <= 15;
+    if (d.length === 11 && /^[78]/.test(d)) d = d.slice(1);
+    return d.length === 10 && /^[3489]/.test(d);
+  }
+  const BAD_CONTACT = 'Проверьте контакт: нужен телефон целиком, например +7 917 123-45-67, или имя в Telegram, например @ivan.';
   function Lead(props){
     const [st, setSt] = useState('idle');            // idle | busy | ok | off | err
     const [task, setTask] = useState(props.topic || '');
@@ -858,6 +869,7 @@
       if (st === 'busy') return;
       if (!live){ setSt('off'); return; }
       const f = e.target, body = {};
+      if (!goodContact(f.elements.contact.value.trim())){ setSt('badtel'); f.elements.contact.focus(); return; }
       ['name','contact','who','task','company'].forEach(function(k){ body[k] = f.elements[k].value.trim(); });
       body.consent = f.elements.consent.checked; body.source = source();
       if (DRAFT && task.indexOf('Опубликовать мой сайт') >= 0) body.site = DRAFT;
@@ -870,6 +882,7 @@
       idle: live ? '' : 'Черновик сайта: приём заявок ещё не подключён.',
       busy: 'Отправляем…',
       ok: 'Заявка отправлена. Скоро свяжемся.',
+      badtel: BAD_CONTACT,
       off: 'Заявка не отправлена: приём заявок ещё не подключён.',
       err: 'Не получилось отправить заявку. Попробуй ещё раз чуть позже.'
     };
@@ -899,7 +912,7 @@
               h('input', {type:'checkbox', name:'consent', required:true}),
               h('span', null, 'Даю ', h('a', {href:'/soglasie/', target:'_blank'}, 'согласие на обработку персональных данных'))),
             h('button', {className:'btn', type:'submit', disabled:st === 'busy', style:{marginTop:'6px'}}, 'Отправить заявку'),
-            h('p', {className:'note ' + st, role:'status'}, NOTE[st])
+            h('p', {className:'note say ' + st, role:'status'}, NOTE[st])
           )
         )
       )
@@ -1022,7 +1035,8 @@
           h(Link, {className:'btn' + (x.hot ? '' : ' ghost'), href:'/#zayavka', go:props.go, topic:x.name}, x.cta));
       })),
       h('p', {className:'draft'}, 'Цены — ориентиры. Точную стоимость называем после диагностики. Условия работы — в ', h('a', {href:'/oferta/', target:'_blank'}, 'оферте'), '.'),
-      h('p', {style:{marginTop:'14px'}}, 'Хотите сначала разобраться сами? ', h(Link, {href:'/chek-list/', go:props.go}, 'Пройдите чек-лист автоматизации'), ' — 5 минут, и видно, с чего начать.'),
+      h('p', {style:{marginTop:'14px'}}, 'Хотите сначала разобраться сами? Пройдите чек-лист автоматизации — 5 минут, и видно, с чего начать.'),
+      h('p', null, h(Link, {className:'btn ghost', href:'/chek-list/', go:props.go}, 'Пройти чек-лист')),
       h('details', {className:'method'},
         h('summary', null, 'Как проходит внедрение'),
         h('ol', null, METHOD.map(function(m){ return h('li', {key:m[0]}, h('b', null, m[0]), h('span', {className:'dim'}, m[1])); })))));
@@ -1132,6 +1146,7 @@
   }
 
   function ProfsPage(props){
+    const [open, setOpen] = useState([]), FEW = 2;
     const kits = Object.keys(KITS);
     const cats = Object.keys(DATA);
     const card = function(name, text){ return h(Link, {className:'prof', key:name, href:'/professii/' + slug(name) + '/', go:props.go}, h('b', null, name), h('span', null, text)); };
@@ -1139,11 +1154,14 @@
     return h('div', {className:'page'}, h('div', {className:'wrap'},
       h('h1', null, 'ИИ для вашей профессии'),
       h('p', {className:'sub'}, 'Выберите своё дело и посмотрите, какие задачи можно отдать искусственному интеллекту. Нет вашей профессии — напишите в заявке, разберём ваш случай.'),
+      h('p', {style:{marginBottom:'34px'}}, h(Link, {className:'btn ghost', href:'/#zayavka', go:props.go, topic:'Моей профессии нет в списке. Моё дело: '}, 'Моей профессии нет в списке')),
       h('p', {className:'label'}, 'Готовые чек-листы'),
       h('div', {className:'grid-prof', style:{marginBottom:'40px'}}, kits.map(function(n){ return card(n, find(n)); })),
       cats.map(function(k){
+        const list = DATA[k].filter(function(p){ return !KITS[p[0]]; }), all = open.indexOf(k) >= 0 || list.length <= FEW + 1;
         return h('div', {key:k, style:{marginBottom:'28px'}}, h('p', {className:'label'}, k),
-          h('div', {className:'grid-prof'}, DATA[k].filter(function(p){ return !KITS[p[0]]; }).map(function(p){ return card(p[0], p[1]); })));
+          h('div', {className:'grid-prof'}, (all ? list : list.slice(0, FEW)).map(function(p){ return card(p[0], p[1]); })),
+          all ? null : h('button', {type:'button', className:'btn ghost', style:{marginTop:'14px'}, onClick:function(){ setOpen(open.concat(k)); }}, 'Показать все: ' + list.length));
       })));
   }
 
@@ -1370,6 +1388,7 @@
       if (st === 'busy') return;
       if (!live){ setSt('off'); return; }
       const f = e.target.elements, v = function(k){ return f[k] ? f[k].value.trim() : ''; };
+      if (!goodContact(v('contact'))){ setSt('badtel'); f.contact.focus(); return; }
       if (pro && !can.length){ setSt('noskill'); return; }
       if (pro && !rules){ setSt('norules'); return; }
       const lines = (entry ? ['Как хочу войти: ' + entry] : []).concat(pro ? ['Хочу в команду как исполнитель', 'Умею: ' + can.join(', '), 'Уровень: ' + v('level'), 'Время: ' + v('hours'), 'Город: ' + (v('city') || 'не указан'), 'Работы: ' + (v('works') || 'не указаны'), 'О себе: ' + (v('about') || '—'), 'С правилами работы с клиентами согласен']
@@ -1384,7 +1403,7 @@
     const NOTE = {idle:live ? '' : 'Черновик сайта: приём анкет ещё не подключён.',
       busy:'Отправляем…', ok:pro ? 'Анкета отправлена. Куратор посмотрит работы и напишет вам.' : 'Анкета отправлена. Свяжемся и договоримся о бесплатной диагностике.',
       off:'Анкета не отправлена: приём ещё не подключён.', err:'Не получилось отправить. Попробуйте чуть позже.',
-      noskill:'Отметьте хотя бы один навык.', norules:'Подтвердите, что согласны с правилами работы с клиентами.'};
+      badtel:BAD_CONTACT, noskill:'Отметьте хотя бы один навык.', norules:'Подтвердите, что согласны с правилами работы с клиентами.'};
     const door = function(v, t){ return h('button', {type:'button', className:'opt', 'aria-pressed':side === v, onClick:function(){ setSide(v); setSt('idle'); history.replaceState(null, '', v === 'pro' ? '#ispolnitel' : '#kompaniya'); }}, t); };
     const perks = pro ? P.perks : C.perks;
     return h('div', {className:'page'}, h('div', {className:'wrap'},
@@ -1438,7 +1457,7 @@
         h('label', {className:'agree'}, h('input', {type:'checkbox', name:'consent', required:true}),
           h('span', null, 'Даю ', h('a', {href:'/soglasie/', target:'_blank'}, 'согласие на обработку персональных данных'))),
         h('button', {className:'btn', type:'submit', disabled:st === 'busy'}, pro ? 'Отправить анкету исполнителя' : 'Вступить и получить диагностику'),
-        h('p', {className:'note ' + st, role:'status'}, NOTE[st]))));
+        h('p', {className:'note say ' + st, role:'status'}, NOTE[st]))));
   }
 
   function App(){

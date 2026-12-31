@@ -517,3 +517,9 @@ blockquote{margin:24px 0 16px;font-family:var(--display);font-size:23px;line-hei
 .find2-why{font-size:14px;line-height:1.5;min-height:3em}
 @media(max-width:900px){.flow.two{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){.find2-kinds button{padding:14px} .find2-kinds b{font-size:15px}}
+/* ответ формы: заметно, что заявка ушла или что исправить */
+.note.say.ok,.note.say.err,.note.say.badtel,.note.say.noskill,.note.say.norules,.note.say.off{font-size:16px;line-height:1.45;text-align:left;padding:16px 18px;margin-top:16px;border:1px solid;border-radius:12px}
+.note.say.ok{font-size:19px;color:var(--sand);border-color:var(--amber);background:rgba(224,164,88,.14)}
+.note.say.badtel,.note.say.noskill,.note.say.norules{color:#F0A58A}
+/* компьютер: видео на первом экране листается быстрее */
+@media (min-width:900px){.stage{height:300vh}}
